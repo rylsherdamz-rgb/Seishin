@@ -33,8 +33,28 @@ describe("home-screen widgets", () => {
   it("a fixed theme draws one version; month paging is per widget", () => {
     settingsStorage.set("settings:theme:mode", "paper");
     setMonthOffset(7, 2);
-    const r = renderSeishinWidget("Month", 7) as { dark: unknown };
-    expect(r.dark).toBeNull();
+    const r = renderSeishinWidget("Month", 7) as object;
+    expect("dark" in r).toBe(false);
     setMonthOffset(7, null);
+  });
+
+  // Mirrors the library's renderWidget (register-widget-task-handler): it calls
+  // buildWidgetTree on `dark` whenever the key exists, so a null dark crashed
+  // every draw and placed widgets stayed blank.
+  const libraryDraw = (r: unknown) => {
+    const c = r as { light?: React.JSX.Element; dark?: React.JSX.Element };
+    return {
+      light: buildWidgetTree("light" in c ? (c.light as React.JSX.Element) : (c as React.JSX.Element)),
+      dark: "dark" in c ? buildWidgetTree(c.dark as React.JSX.Element) : null,
+    };
+  };
+
+  it.each(["light", "paper", "system"])("every widget draws through the library with theme %s", (mode) => {
+    settingsStorage.set("settings:theme:mode", mode);
+    for (const name of WIDGET_NAMES) {
+      const drawn = libraryDraw(renderSeishinWidget(name, 1));
+      expect(JSON.stringify(drawn.light).length).toBeGreaterThan(50);
+      expect(drawn.dark === null).toBe(mode !== "system");
+    }
   });
 });

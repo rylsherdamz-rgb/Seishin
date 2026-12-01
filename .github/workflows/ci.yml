@@ -5,11 +5,16 @@ on:
     branches: [main]
   push:
     branches: [main]
+    # Docs/state-only pushes don't need a new store build.
+    paths-ignore:
+      - "**.md"
+      - "data/**"
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only PR runs are cancelled; a deploy on main must finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -27,3 +32,52 @@ jobs:
       - run: npm test -- --ci
         env:
           TZ: Asia/Manila
+
+  # Push to main (or a manual run) → production AAB on EAS → Google Play
+  # internal track as a draft. APKs for sideloading come from release.yml.
+  deploy-play:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    concurrency:
+      # Never cancel a running deploy: EAS has already bumped versionCode.
+      group: deploy-play
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Write upload-key credentials
+        env:
+          SEISHIN_UPLOAD_KEYSTORE_BASE64: ${{ secrets.SEISHIN_UPLOAD_KEYSTORE_BASE64 }}
+          SEISHIN_UPLOAD_STORE_PASSWORD: ${{ secrets.SEISHIN_UPLOAD_STORE_PASSWORD }}
+          SEISHIN_UPLOAD_KEY_ALIAS: ${{ secrets.SEISHIN_UPLOAD_KEY_ALIAS }}
+          SEISHIN_UPLOAD_KEY_PASSWORD: ${{ secrets.SEISHIN_UPLOAD_KEY_PASSWORD }}
+        run: scripts/ci/eas-credentials.sh
+      - name: Write Play service account
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          : "${GOOGLE_SERVICE_ACCOUNT_JSON:?Add the GOOGLE_SERVICE_ACCOUNT_JSON repo secret (Play Console service-account key)}"
+          printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" > google-service-account.json
+          jq -e '.type == "service_account"' google-service-account.json > /dev/null \
+            || { echo "::error::GOOGLE_SERVICE_ACCOUNT_JSON is not a service-account key"; exit 1; }
+      - name: Build production AAB
+        id: build
+        run: |
+          eas build --platform android --profile production --non-interactive --wait --json > build.raw.json
+          id=$(jq -r 'if type == "array" then .[0].id else .id end' build.raw.json)
+          test -n "$id" && test "$id" != null
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "EAS build: https://expo.dev/accounts/3x656/projects/seishin/builds/$id" >> "$GITHUB_STEP_SUMMARY"
+      - name: Submit to Google Play (internal, draft)
+        run: eas submit --platform android --profile production --id "${{ steps.build.outputs.id }}" --non-interactive --wait
+      - if: always()
+        run: rm -f credentials.json seishin-upload.jks google-service-account.json build.raw.json

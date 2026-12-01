@@ -21,3 +21,4 @@ coverage/
 credentials.json
 *.jks
 *.keystore
+google-service-account.json

@@ -8,33 +8,61 @@ interface NimModelInfo {
   family?: string;
 }
 
-function inferTier(id: string): NimModelInfo["tier"] {
+/**
+ * Parameter count in billions from a model id: "llama-3.1-8b-instruct" → 8,
+ * "qwen2.5-0.5b" → 0.5, "mixtral-8x22b" → 176. Version numbers ("3.1") and
+ * context sizes ("128k") are not mistaken for the size.
+ */
+function extractParamB(id: string): number | undefined {
   const lower = id.toLowerCase();
-  const match = lower.match(/(\d+)[b]?/);
-  const params = match ? parseInt(match[1], 10) : 0;
+  const moe = lower.match(/(\d+)x(\d+(?:\.\d+)?)b(?![a-z])/);
+  if (moe) return parseInt(moe[1], 10) * parseFloat(moe[2]);
+  const m = lower.match(/(?:^|[^a-z0-9.])(\d+(?:\.\d+)?)b(?![a-z])/);
+  return m ? parseFloat(m[1]) : undefined;
+}
 
-  if (params <= 0) return "unknown";
-  if (params <= 2) return "fast";
-  if (params <= 10) return "balanced";
+function inferTier(id: string): NimModelInfo["tier"] {
+  const params = extractParamB(id);
+  if (!params) return "unknown";
+  if (params <= 4) return "fast";
+  if (params <= 14) return "balanced";
   return "smart";
 }
 
-function extractParamB(id: string): number | undefined {
+/**
+ * Ids in a NIM catalog that are not text chat models: embeddings, rerankers,
+ * speech (ASR/TTS/translation audio), image/video generation and vision-only,
+ * safety classifiers, reward models and biology/chemistry models. These can't
+ * answer a chat request, so they're kept out of the picker.
+ */
+const NON_CHAT = [
+  // embeddings / retrieval
+  "embed", "rerank", "retriever", "nv-clip", "nvclip", "e5-", "bge-", "arctic-embed",
+  // speech & audio
+  "parakeet", "canary", "whisper", "riva", "asr", "tts", "fastpitch", "hifigan", "magpie",
+  "audio2face", "speech", "voice", "maxine", "studiovoice", "audio",
+  // image / video / vision-only
+  "stable-diffusion", "sdxl", "sd3", "flux", "cosmos", "edify", "shutterstock", "getty",
+  "vila", "neva", "deplot", "kosmos", "fuyu", "paligemma", "grounding-dino", "ocdrnet",
+  "nemoretriever-ocr", "nemoretriever-parse", "ocr", "segment", "detection", "trellis",
+  "-vision", "vision-", "visual", "image", "video", "clip",
+  // safety / reward / classifiers
+  "guard", "safety", "shield", "reward", "-rm", "classifier", "topic-control", "jailbreak", "pii",
+  // science
+  "esm", "alphafold", "openfold", "molmim", "genmol", "diffdock", "rfdiffusion", "proteinmpnn",
+  "evo2", "boltz", "msa-search", "fourcastnet", "corrdiff", "usdcode", "usdsearch",
+];
+
+/** True for models that take text in and give text out (LLMs/SLMs for chat). */
+export function isTextChatModel(id: string): boolean {
   const lower = id.toLowerCase();
-  const match = lower.match(/(\d+)[b]/);
-  if (match) return parseInt(match[1], 10);
-  if (lower.includes("1b")) return 1;
-  if (lower.includes("3b")) return 3;
-  if (lower.includes("7b") || lower.includes("8b")) return 7;
-  if (lower.includes("13b")) return 13;
-  if (lower.includes("20b") || lower.includes("22b")) return 20;
-  if (lower.includes("70b") || lower.includes("72b")) return 70;
-  if (lower.includes("120b") || lower.includes("123b")) return 120;
-  if (lower.includes("180b")) return 180;
-  if (lower.includes("200b")) return 200;
-  if (lower.includes("400b")) return 400;
-  if (lower.includes("405b")) return 405;
-  return undefined;
+  return !NON_CHAT.some((k) => lower.includes(k));
+}
+
+/** Text chat models only, smallest (fastest) first, unsized ones last. */
+export function textChatModels(ids: string[]): string[] {
+  const size = (id: string) => extractParamB(id) ?? Number.POSITIVE_INFINITY;
+  return ids.filter(isTextChatModel).sort((a, b) => size(a) - size(b) || a.localeCompare(b));
 }
 
 export function categorizeModel(id: string): NimModelInfo {
@@ -102,7 +130,8 @@ interface AutoModelResult {
   largeModel: string | null;
 }
 
-export function autoPickModels(availableModels: string[]): AutoModelResult {
+export function autoPickModels(allModels: string[]): AutoModelResult {
+  const availableModels = textChatModels(allModels);
   const categorized = availableModels.map(categorizeModel);
   const fastModels = categorized.filter((m) => m.tier === "fast");
   const balancedModels = categorized.filter((m) => m.tier === "balanced");
@@ -192,7 +221,7 @@ export async function fetchAllNimModels(
 
 export function cachedNimModels(): string[] {
   const raw = settingsStorage.getString("nimCachedModels");
-  return raw ? JSON.parse(raw) : [];
+  return raw ? textChatModels(JSON.parse(raw) as string[]) : [];
 }
 
 export function cacheNimModels(models: string[]): void {

@@ -20,7 +20,7 @@ import { Logo } from "@/components/Logo";
 import { Toggle } from "@/components/ui/Toggle";
 import { NativeAlarm } from "@/services/notify-core";
 import Feather from "@expo/vector-icons/Feather";
-import { fetchNimModels, fetchAllNimModels, cacheNimModels } from "@/services/nim-models";
+import { fetchNimModels, fetchAllNimModels, cacheNimModels, textChatModels } from "@/services/nim-models";
 import { useColors } from "@/theme/ThemeProvider";
 import { AppearancePicker } from "@/components/AppearancePicker";
 import { DisplayControls } from "@/components/settings/DisplayControls";
@@ -255,7 +255,7 @@ export default function SettingsScreen() {
       const baseUrl = (nimEp || "https://integrate.api.nvidia.com/v1").trim().replace(/\/+$/, "");
       const key = nimKey || apiKeys.nim;
       const modelIds = await fetchAllNimModels(baseUrl, key);
-      setModels(modelIds.sort());
+      setModels(textChatModels(modelIds));
     } catch (e) {
       setModalConfig({ title: "Could not load models", message: `Check your API key and endpoint, then try again.` });
     } finally {
