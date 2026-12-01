@@ -65,5 +65,9 @@ function tree(name: string, P: Palette, widgetId: number, now: Date) {
 
 export function renderSeishinWidget(name: string, widgetId: number, now = new Date()): WidgetRepresentation {
   const { light, dark } = widgetPalettes();
-  return { light: tree(name, light, widgetId, now), dark: dark ? tree(name, dark, widgetId, now) : null };
+  // A fixed theme must be a bare element: react-native-android-widget builds
+  // `dark` whenever the key exists, and `{ dark: null }` throws inside its
+  // tree builder, so the widget is never drawn (blank on the home screen).
+  if (!dark) return tree(name, light, widgetId, now);
+  return { light: tree(name, light, widgetId, now), dark: tree(name, dark, widgetId, now) };
 }
