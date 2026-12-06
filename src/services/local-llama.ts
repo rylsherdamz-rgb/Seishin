@@ -1,4 +1,5 @@
-import { initLlama, LlamaContext, releaseAllLlama, installJsi, type ContextParams } from "llama.rn";
+import { initLlama, LlamaContext, releaseAllLlama, installJsi, loadLlamaModelInfo, type ContextParams } from "llama.rn";
+import { notTextChatReason } from "./gguf-check";
 
 export type ModelState = "unloaded" | "loading" | "ready" | "error";
 
@@ -60,6 +61,17 @@ export async function loadModel(modelPath: string, onProgress?: (pct: number) =>
   try {
     await releaseContext();
     await installJsi();
+
+    // Refuse embedding/vision/speech GGUFs before spending memory on them.
+    const fileName = modelPath.split("/").pop() ?? "";
+    let info: Record<string, unknown> = {};
+    try {
+      info = (await loadLlamaModelInfo(modelPath)) as Record<string, unknown>;
+    } catch {
+      // Metadata unreadable: let initLlama report the real error.
+    }
+    const reason = notTextChatReason(fileName, info);
+    if (reason) throw new Error(reason);
 
     const params: ContextParams = {
       model: modelPath,

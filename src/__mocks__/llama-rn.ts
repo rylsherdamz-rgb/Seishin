@@ -11,6 +11,10 @@ export async function initLlama(_params: unknown, _onProgress?: (pct: number) =>
 
 export async function releaseAllLlama() {}
 
+export async function loadLlamaModelInfo(_model: string): Promise<Record<string, unknown>> {
+  return { "general.architecture": "llama" };
+}
+
 export async function installJsi() {}
 
 export type LlamaContext = Awaited<ReturnType<typeof initLlama>>;

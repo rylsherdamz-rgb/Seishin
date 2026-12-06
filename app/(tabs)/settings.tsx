@@ -21,6 +21,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { NativeAlarm } from "@/services/notify-core";
 import Feather from "@expo/vector-icons/Feather";
 import { fetchNimModels, fetchAllNimModels, cacheNimModels, textChatModels } from "@/services/nim-models";
+import { notTextChatReason } from "@/services/gguf-check";
 import { useColors } from "@/theme/ThemeProvider";
 import { AppearancePicker } from "@/components/AppearancePicker";
 import { DisplayControls } from "@/components/settings/DisplayControls";
@@ -236,6 +237,12 @@ export default function SettingsScreen() {
       });
       if (!result.canceled && result.assets?.length > 0) {
         const asset = result.assets[0];
+        // Catch embedding/vision/speech files before a multi-GB copy.
+        const reason = notTextChatReason(asset.name || "");
+        if (reason) {
+          setModalConfig({ title: "Not a chat model", message: reason });
+          return;
+        }
         setGgufPath(asset.uri);
         setGgufFileName(asset.name || "");
         setGgufFileSize(asset.size ?? 0);
