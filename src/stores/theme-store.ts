@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { settingsStorage } from "./mmkv";
+import { updateWidgetsSoon } from "@/widgets/update";
 import { ACCENTS, THEMES, type AccentId, type ThemeMode } from "@/theme/themes";
 import {
   DENSITIES, START_TABS, TEXT_SIZES, TIME_FORMATS, formatTime,
@@ -94,11 +95,13 @@ export const useThemeStore = create<ThemeState>((set) => ({
   setMode: (mode) => {
     persist(KEY_MODE, mode);
     set({ mode });
+    updateWidgetsSoon(0); // widgets read the theme from storage
   },
 
   setAccent: (accent) => {
     persist(KEY_ACCENT, accent);
     set({ accent });
+    updateWidgetsSoon(0);
   },
 
   setPref: (key, value) => {
@@ -106,11 +109,15 @@ export const useThemeStore = create<ThemeState>((set) => ({
     set({ [key]: value } as Partial<DisplayPrefs>);
   },
 
-  reload: () => set(readAll()),
+  reload: () => {
+    set(readAll());
+    updateWidgetsSoon(0);
+  },
 
   clearAll: () => {
     THEME_KEYS.forEach((k) => settingsStorage.remove(k));
     set({ mode: "light", accent: "mono", ...DEFAULT_PREFS });
+    updateWidgetsSoon(0);
   },
 
   getStorageSize: () => THEME_KEYS.filter((k) => settingsStorage.getString(k) != null).length,
