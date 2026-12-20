@@ -36,17 +36,41 @@ def hm12(d: datetime) -> str:
     return d.strftime("%I:%M %p")
 
 
-def system_prompt(now: datetime, known: str = "") -> str:
-    """Byte-for-byte the prompt from createLocalSystemPrompt() in local-agent.ts."""
-    date = f"{WEEKDAYS[now.weekday()]}, {MONTHS[now.month - 1]} {now.day}, {now.year}"
-    context = f"\n\nWhat you know:\n{known[:1500]}" if known.strip() else ""
-    return f"""You are Seishin, an assistant running fully on the user's phone, offline.
-Today is {date}, {hm12(now)}.
+# Byte-for-byte LOCAL_SYSTEM_PROMPT in src/services/local-agent.ts. It never changes,
+# so on the phone llama.rn keeps it (and the tool block after it) in the KV cache.
+STATIC_SYSTEM = """You are Seishin, an assistant running fully on the user's phone, offline.
 Use the tools to add, read, change or delete the user's events, tasks and notes, and to remember facts about them.
+- The latest user message starts with today's date and time in brackets, and sometimes what you know about the user.
 - When the user asks for an action, call the tool right away. Never ask permission.
 - "task", "todo", "homework", "deadline" → add_todo. "meeting", "event", "at <time>" → add_event. "note", "write down" → add_note.
 - Resolve "tomorrow", "next Friday" etc. from today's date.
-- After tools run, reply in one or two short sentences. If no tool fits, just answer.{context}"""
+- After tools run, reply in one or two short sentences. If no tool fits, just answer."""
+
+
+def turn_header(now: datetime, known: str = "") -> str:
+    """Byte-for-byte turnHeader() in local-agent.ts: goes on the latest user message."""
+    date = f"{WEEKDAYS[now.weekday()]}, {MONTHS[now.month - 1]} {now.day}, {now.year}"
+    memory = f"\n[What you know]\n{known.strip()[:1500]}" if known.strip() else ""
+    return f"[Today is {date}, {hm12(now)}]{memory}\n\n"
+
+
+def with_header(msgs: list[dict], now: datetime, known: str = "") -> list[dict]:
+    """Prefix the header to the last user turn (string or image+text parts), like the app does."""
+    msgs = [dict(m) for m in msgs]
+    for m in reversed(msgs):
+        if m["role"] != "user":
+            continue
+        if isinstance(m["content"], str):
+            m["content"] = turn_header(now, known) + m["content"]
+        else:
+            parts = [dict(p) for p in m["content"]]
+            text = next((p for p in parts if p.get("type") == "text"), None)
+            if text is None:
+                parts.append(text := {"type": "text", "text": ""})
+            text["text"] = turn_header(now, known) + text["text"]
+            m["content"] = parts
+        break
+    return msgs
 
 
 def iso(d: datetime) -> str:
@@ -143,7 +167,7 @@ FACTS = [  # (user says, name, type, description)
     ("My capstone project is called Seishin", "Seishin", "project", "User's capstone project"),
     ("I go to the gym at Anytime Fitness in BGC", "Anytime Fitness BGC", "place", "User's gym"),
     ("my girlfriend is Liza", "Liza", "person", "User's girlfriend"),
-    ("I usually sleep at 11pm", "Sleep schedule", "preference", "User usually sleeps at 11pm"),
+    ("I usually sleep at 11pm", "Sleep schedule", "preference", "User's usual bedtime is 11pm"),
 ]
 SMALL_TALK = [
     ("hi", "Hi! What can I help you with today?"),
@@ -262,6 +286,7 @@ class Ctx:
     rng: random.Random
     now: datetime
     n_calls: int = 0
+    known: str | None = None  # set by a scenario that needs specific [What you know]
 
     def call(self, name: str, args: dict) -> dict:
         self.n_calls += 1
@@ -655,7 +680,7 @@ def s_recall(c: Ctx) -> list[dict]:
     call = c.call("recall_memory", {"query": name})
     hit = rng.random() < 0.85
     res = f"- **{name}** [id:{app_id(rng, 'ent')}] ({typ}): {desc}" if hit else f"No matches for \"{name}\"."
-    reply = f"{desc.replace('User', 'You').replace(' user', ' you')}." if hit else f"I don't have anything saved about {name} yet. Want to tell me?"
+    reply = fact_answer(name, typ, desc) if hit else f"I don't have anything saved about {name} yet. Want to tell me?"
     return [user(msg, rng), assistant_calls(call), tool_msg(call, res), say(reply.replace("..", "."))]
 
 
@@ -746,12 +771,59 @@ SCENARIOS = [  # (weight, fn)
 ]
 
 
-def known_context(rng: random.Random) -> str:
-    """Sometimes the app prepends retrieved memory to the prompt."""
-    if rng.random() > 0.25:
+def known_context(rng: random.Random, p: float = 0.3) -> str:
+    """Sometimes the app adds retrieved items/memory — in the formats retriever.ts and agent-memory.ts print."""
+    if rng.random() > p:
         return ""
-    facts = rng.sample(FACTS, rng.randint(1, 3))
-    return "\n".join(f"- {n} ({t}): {d}" for _, n, t, d in facts)
+    blocks = []
+    if rng.random() < 0.6:
+        lines = []
+        for _ in range(rng.randint(1, 3)):
+            k = rng.choice(["Event", "Todo", "Note"])
+            d = datetime(2026, 1, 1) + timedelta(days=rng.randint(0, 729))
+            ds = f"{d.month}/{d.day}/{d.year}"
+            if k == "Event":
+                lines.append(f"- [Event] {rng.choice(EVENTS)} — {ds}")
+            elif k == "Todo":
+                lines.append(f"- [Todo] {rng.choice(TASKS)} [{rng.choice(['low', 'medium', 'high'])}] due {ds}")
+            else:
+                t, b, _ = rng.choice(NOTE_TOPICS)
+                lines.append(f"- [Note] {t} — {b[:60]}")
+        blocks.append("## Retrieved Context\n" + "\n".join(lines))
+    if rng.random() < 0.6:
+        facts = rng.sample(FACTS, rng.randint(1, 3))
+        blocks.append("## Memory Results\n" + "\n".join(
+            f"- **{n}** [id:{app_id(rng, 'ent')}] ({t}): {d}" for _, n, t, d in facts))
+    return "\n\n".join(blocks)
+
+
+def you_form(desc: str) -> str:
+    """'User is allergic to peanuts' → 'You're allergic to peanuts'."""
+    for a, b in (("User's", "Your"), ("User is", "You're"), ("User works", "You work"), ("User studies", "You study"),
+                 ("User prefers", "You prefer"), ("User usually", "You usually"), ("User", "You")):
+        if desc.startswith(a):
+            return b + desc[len(a):]
+    return desc
+
+
+def fact_answer(name: str, typ: str, desc: str) -> str:
+    """'Carlo is your best friend from high school.' / 'You're allergic to peanuts.'"""
+    you = you_form(desc).replace(" there", f" at {name}")
+    if you.startswith("Your") and " is " not in you:
+        return f"{name} is {you[0].lower()}{you[1:]}."
+    return you + "."
+
+
+def s_known_answer(c: Ctx) -> list[dict]:
+    """The answer is already in [What you know] → answer directly, no tool call."""
+    rng = c.rng
+    said, name, typ, desc = rng.choice(FACTS)
+    c.known = f"## Memory Results\n- **{name}** [id:{app_id(rng, 'ent')}] ({typ}): {desc}"
+    q = {"person": f"who is {name}?", "pet": "what's my dog's name?"}.get(typ, f"what do you know about {name.lower()}?")
+    return [user(q, rng), say(fact_answer(name, typ, desc))]
+
+
+SCENARIOS.append((3, s_known_answer))
 
 
 def make_example(rng: random.Random, tools: list[dict]) -> dict:
@@ -759,8 +831,9 @@ def make_example(rng: random.Random, tools: list[dict]) -> dict:
     c = Ctx(rng, now)
     fn = rng.choices([f for _, f in SCENARIOS], weights=[w for w, _ in SCENARIOS])[0]
     msgs = fn(c)
+    known = c.known if c.known is not None else known_context(rng)
     return {"scenario": fn.__name__.removeprefix("s_"),
-            "messages": [{"role": "system", "content": system_prompt(now, known_context(rng))}] + msgs,
+            "messages": [{"role": "system", "content": STATIC_SYSTEM}] + with_header(msgs, now, known),
             "tools": tools}
 
 

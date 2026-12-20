@@ -7,6 +7,47 @@ Two Colab notebooks, same tools and system prompt as the app's local agent:
 | `seishin_agent_colab.ipynb` | Qwen2.5-0.5B (text) | no | 1 GGUF, ~400 MB — fastest |
 | `seishin_vision_colab.ipynb` | Qwen3-VL-2B (multimodal) | yes | GGUF ~1.1 GB + mmproj ~0.45 GB |
 
+## Prompt layout (why it's fast)
+
+The system prompt is fixed (`LOCAL_SYSTEM_PROMPT` / `STATIC_SYSTEM`) and the chat template puts the
+~2k-token tool block right after it. Things that change — the date/time and retrieved memory — go in a
+header on the latest user message:
+
+```
+[Today is Sunday, December 20, 2026, 09:14 AM]
+[What you know]
+## Memory Results
+- **Ana** [id:…] (person): User's sister; lives in Davao
+
+add dinner with Ana friday 7pm
+```
+
+llama.rn reuses the longest matching prompt prefix, so system + tools are processed once (the app
+warms them right after the model loads) and each request only reads the new turns. The notebooks'
+llama-server smoke tests print `prompt processed / cached` token counts to confirm it.
+`src/__tests__/training-tools.test.ts` fails if the app and training strings drift.
+
+## iPhone / iPad
+
+The same GGUF (and mmproj) files run on iOS through llama.rn, on the GPU (Metal, `n_gpu_layers: 99`).
+
+| iPhone RAM | Text model | Vision model |
+|---|---|---|
+| 4 GB (iPhone 11–13 mini/base) | 0.5B ✓, 1.5B ✓ | 2B — tight; close other apps |
+| 6 GB+ (iPhone 12 Pro and newer Pro, 14+, 15+) | 1.5B recommended (`BASE_MODEL`) | 2B ✓ |
+
+1. Build: `eas build -p ios --profile development` (needs an Apple Developer account), or
+   `--profile development-simulator` to try it in the Simulator without one. The llama.rn plugin adds
+   the `increased-memory-limit` / `extended-virtual-addressing` entitlements to every profile but the
+   simulator one.
+2. Get the files onto the phone: AirDrop or Drive → **Save to Files**, or Finder on a Mac → the
+   device → Files → Seishin. (Seishin's Documents folder is shared, so it shows in the Files app.)
+3. Seishin → Settings → On-device model → pick the GGUF → Save; Vision projector → pick the mmproj.
+   On iOS the picked file is moved into Documents/Models rather than copied, so you don't need twice
+   the space free.
+4. iOS doesn't allow GPU work in the background: if you leave the app mid-reply, generation stops and
+   the text so far is kept.
+
 ## Multimodal (vision) model
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rylsherdamz-rgb/Seishin/blob/main/training/seishin_vision_colab.ipynb)

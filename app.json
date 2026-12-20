@@ -9,7 +9,12 @@
     "scheme": "seishin",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.seishin.app"
+      "bundleIdentifier": "com.seishin.app",
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -54,7 +59,16 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-font",
-      "llama.rn",
+      [
+        "llama.rn",
+        {
+          "entitlementsProfile": [
+            "development",
+            "preview",
+            "production"
+          ]
+        }
+      ],
       "expo-image",
       [
         "expo-splash-screen",

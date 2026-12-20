@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { initLlama, LlamaContext, releaseAllLlama, installJsi, type ContextParams } from "llama.rn";
 import { createLogger } from "@/utils/logger";
 
@@ -92,6 +92,9 @@ export async function loadModel(modelPath: string, onProgress?: (pct: number) =>
       use_mlock: false,
       use_mmap: true,
       flash_attn_type: "auto",
+      // iOS: run every layer on the GPU (Metal) — several times faster than CPU on iPhones.
+      // Android keeps llama.rn's own default.
+      ...(Platform.OS === "ios" ? { n_gpu_layers: 99 } : {}),
     };
 
     _context = await initLlama(params, (pct) => {
@@ -132,6 +135,28 @@ export async function unloadModel() {
 }
 
 let _aborted = false;
+let _generating = 0;
+
+/**
+ * iOS forbids GPU (Metal) work from the background: a completion still running
+ * when the app is backgrounded fails mid-way. Stop it cleanly instead — the
+ * text written so far stays in the chat.
+ */
+if (Platform.OS === "ios") {
+  AppState.addEventListener("change", (s) => {
+    if (s === "background" && _generating > 0) abortGeneration();
+  });
+}
+
+/** Run a completion, counting it as in-flight for the iOS background guard. */
+async function tracked<T>(run: () => Promise<T>): Promise<T> {
+  _generating++;
+  try {
+    return await run();
+  } finally {
+    _generating--;
+  }
+}
 
 export const generationAborted = () => _aborted;
 
@@ -152,7 +177,7 @@ export async function generateResponse(
     }
 
     _aborted = false;
-    const result = await ctx.completion(
+    const result = await tracked(() => ctx.completion(
       {
         prompt,
         n_predict: 2048,
@@ -165,7 +190,7 @@ export async function generateResponse(
         if (_aborted || data.token === undefined) return;
         onToken?.(data.token);
       },
-    );
+    ));
 
     return result.text;
   });
@@ -201,18 +226,19 @@ export async function chatWithTools(
   messages: LocalChatMessage[],
   tools: object[] | undefined,
   onContent?: (text: string) => void,
+  opts?: { maxTokens?: number },
 ): Promise<{ content: string; toolCalls: LocalToolCall[] }> {
   return exclusive(async () => {
     const ctx = _context;
     if (!ctx || _state !== "ready") throw new Error("Model not loaded");
     _aborted = false;
-    const result = await ctx.completion(
+    const result = await tracked(() => ctx.completion(
       {
         messages: messages as unknown as { role: string; content?: string }[],
         tools,
         tool_choice: tools ? "auto" : undefined,
         jinja: true,
-        n_predict: 1024,
+        n_predict: opts?.maxTokens ?? 1024,
         temperature: 0.3,
         top_k: 40,
         top_p: 0.95,
@@ -221,7 +247,7 @@ export async function chatWithTools(
         if (_aborted || data.content === undefined) return;
         onContent?.(data.content);
       },
-    );
+    ));
     const toolCalls = (result.tool_calls ?? [])
       .filter((c) => c.function?.name)
       .map((c, i) => ({ id: c.id || `local-call-${Date.now()}-${i}`, name: c.function.name, arguments: c.function.arguments || "{}" }));

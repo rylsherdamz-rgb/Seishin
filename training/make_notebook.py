@@ -217,16 +217,20 @@ else:
 """)
 
 code("""
-# Try it yourself
-def ask(text, now_row=eval_rows[0]):
-    row = {"messages": [now_row["messages"][0], {"role": "user", "content": text}], "tools": now_row["tools"]}
+# Try it yourself — same layout the app sends: fixed system prompt, date header on the user turn
+import datetime, generate_dataset as G
+NOW = datetime.datetime.now().replace(second=0, microsecond=0)
+def user_msg(text):
+    return {"role": "user", "content": G.turn_header(NOW) + text}
+def ask(text):
+    row = {"messages": [{"role": "system", "content": G.STATIC_SYSTEM}, user_msg(text)], "tools": eval_rows[0]["tools"]}
     FastLanguageModel.for_inference(model); tokenizer.padding_side = "left"
     enc = tokenizer([render(row, gen_prompt=True)], return_tensors="pt").to("cuda")
     out = model.generate(**enc, max_new_tokens=192, do_sample=False)
     FastLanguageModel.for_training(model); tokenizer.padding_side = "right"
     return tokenizer.decode(out[0][enc.input_ids.shape[1]:], skip_special_tokens=False).split("<|im_end|>")[0]
 
-print(eval_rows[0]["messages"][0]["content"].splitlines()[1])
+print(G.turn_header(NOW).strip())
 for q in ["add dentist tomorrow at 3pm", "remind me to pay rent by friday, keep reminding me",
           "what's on my calendar?", "write down: buy a new charger", "thanks!"]:
     print(f"> {q}\\n{ask(q)}\\n")
@@ -262,11 +266,13 @@ else:
         tools = json.load(open("tools.json"))
         for q in ["add team standup tomorrow at 9am", "what tasks do I have?", "hello!"]:
             r = requests.post("http://127.0.0.1:8088/v1/chat/completions", json={
-                "messages": [eval_rows[0]["messages"][0], {"role": "user", "content": q}],
+                "messages": [{"role": "system", "content": G.STATIC_SYSTEM}, user_msg(q)],
                 "tools": tools, "tool_choice": "auto", "temperature": 0.3}).json()
-            m = r["choices"][0]["message"]
+            m, t = r["choices"][0]["message"], r.get("timings", {})
             print(f"> {q}\\n  tool_calls={[(c['function']['name'], c['function']['arguments']) for c in m.get('tool_calls') or []]}"
-                  f"\\n  content={m.get('content')!r}")
+                  f"\\n  content={m.get('content')!r}"
+                  # After the first request the system prompt + tools come from the KV cache: prompt_n should drop to ~30.
+                  f"\\n  prompt tokens processed={t.get('prompt_n')} cached={t.get('cache_n')}")
     finally:
         proc.terminate()
 """)

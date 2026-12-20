@@ -249,8 +249,8 @@ import random, datetime, generate_vision_dataset as V
 rng = random.Random(2024); now = datetime.datetime.now().replace(second=0, microsecond=0)
 img, facts = V.img_poster(rng, now); img = V.photo_effects(img, rng); img.save("try.jpg"); display(img.resize((256, 256)))
 row = {"tools": eval_rows[0]["tools"], "image_paths": ["try.jpg"], "messages": [
-    {"role": "system", "content": V.G.system_prompt(now)},
-    {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": "add this to my calendar"}]}]}
+    {"role": "system", "content": V.G.STATIC_SYSTEM},
+    {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": V.G.turn_header(now) + "add this to my calendar"}]}]}
 FastVisionModel.for_inference(model)
 enc = processor(text=[render(row, gen_prompt=True)], images=images_of(row), return_tensors="pt").to("cuda")
 out = model.generate(**enc, max_new_tokens=200, do_sample=False)
@@ -296,11 +296,17 @@ try:
         time.sleep(1)
     tools = json.load(open("tools.json"))
     def chat(content):
+        if isinstance(content, str):
+            content = V.G.turn_header(now) + content
+        else:  # header goes on the text part, after the image — as the app sends it
+            content = [p if p["type"] != "text" else {**p, "text": V.G.turn_header(now) + p["text"]} for p in content]
         r = requests.post("http://127.0.0.1:8089/v1/chat/completions", timeout=600, json={
-            "messages": [{"role": "system", "content": V.G.system_prompt(now)}, {"role": "user", "content": content}],
+            "messages": [{"role": "system", "content": V.G.STATIC_SYSTEM}, {"role": "user", "content": content}],
             "tools": tools, "tool_choice": "auto", "temperature": 0.3}).json()
-        m = r["choices"][0]["message"]
-        return [(c["function"]["name"], c["function"]["arguments"]) for c in m.get("tool_calls") or []], m.get("content")
+        m, t = r["choices"][0]["message"], r.get("timings", {})
+        calls = [(c["function"]["name"], c["function"]["arguments"]) for c in m.get("tool_calls") or []]
+        # After the first request the system prompt + tools are reused from the KV cache.
+        return calls, m.get("content"), f"prompt processed={t.get('prompt_n')} cached={t.get('cache_n')} ({t.get('prompt_ms', 0):.0f} ms)"
     for kind in (V.img_bill, V.img_assignment, V.img_chat):
         img, facts = kind(rng, now); img.save("smoke.jpg")
         url = "data:image/jpeg;base64," + base64.b64encode(open("smoke.jpg", "rb").read()).decode()

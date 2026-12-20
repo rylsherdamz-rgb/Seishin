@@ -10,6 +10,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { useAgentStore, AgentMessage, AgentAttachment } from "@/stores/agent-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { runAgentLoop, stopAgentLoop } from "@/services/agent-engine";
+import { warmLocalAgent } from "@/services/local-agent";
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { recognizeText } from "@/services/ocr";
 import { uid } from "@/utils/id";
@@ -89,7 +90,10 @@ export default function AgentScreen() {
   useEffect(() => {
     if (currentProvider === "local" && modelPath && !isModelLoaded() && !loadingRef.current) {
       loadingRef.current = true;
-      loadModel(modelPath, undefined, mmprojPath).catch(() => { }).finally(() => { loadingRef.current = false; });
+      loadModel(modelPath, undefined, mmprojPath)
+        .then(() => warmLocalAgent()) // cache the system prompt + tools before the first message
+        .catch(() => { })
+        .finally(() => { loadingRef.current = false; });
     }
     if (currentProvider === "nim" && isModelLoaded()) {
       unloadModel().catch(() => { });

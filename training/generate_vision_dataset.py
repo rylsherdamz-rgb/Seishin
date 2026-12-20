@@ -499,7 +499,7 @@ def make_vision_example(rng: random.Random, tools: list[dict], img_dir: Path, id
     img.save(path, quality=rng.randint(70, 92))
     msgs = convo(rng, c, facts, rng.choice(["photo", "IMG_2041.jpg", "screenshot", "image"]))
     return {"scenario": "vision_" + facts["kind"], "images": [str(path.name)],
-            "messages": [{"role": "system", "content": G.system_prompt(now, G.known_context(rng))}] + msgs,
+            "messages": [{"role": "system", "content": G.STATIC_SYSTEM}] + G.with_header(msgs, now, G.known_context(rng)),
             "tools": tools}
 
 

@@ -14,7 +14,6 @@ import { clearOcrHistory } from "@/services/ocr";
 import { factoryReset } from "@/services/factory-reset";
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { useNotifications, pickAlarmRingtone, applyAlarmRingtone } from "@/services/notification-service";
-import * as FileSystem from "expo-file-system/legacy";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { AlertDialog } from "@/components/ui/AlertDialog";
@@ -30,6 +29,7 @@ import { WidgetsSection } from "@/components/settings/WidgetsSection";
 import { RemindersCheck } from "@/components/settings/RemindersCheck";
 import { VisionProjectorPicker } from "@/components/settings/VisionProjectorPicker";
 import { unloadModel } from "@/services/local-llama";
+import { importModelFile, MODEL_PICKER_OPTIONS } from "@/services/model-files";
 
 const storageCategories = [
   { label: "Calendar Events", key: "events" as const, storage: eventsStorage, icon: "calendar" as const },
@@ -211,12 +211,7 @@ export default function SettingsScreen() {
     setGgufCopying(true);
     setGgufCopyProgress("Copying model file…");
     try {
-      const docsDir = FileSystem.documentDirectory || "";
-      const modelDir = `${docsDir}Models/`;
-      const fileName = ggufFileName || `model-${Date.now()}.gguf`;
-      const dest = `${modelDir}${fileName}`;
-      await FileSystem.makeDirectoryAsync(modelDir, { intermediates: true });
-      await FileSystem.copyAsync({ from: ggufPath, to: dest });
+      const dest = await importModelFile(ggufPath, ggufFileName || `model-${Date.now()}.gguf`);
       await unloadModel(); // the Agent tab reloads the new file
       setModelPath(dest);
       setGgufPath(dest);
@@ -232,10 +227,7 @@ export default function SettingsScreen() {
   const pickGgufFile = useCallback(async () => {
     try {
       setGgufPicking(true);
-      const result = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
-        copyToCacheDirectory: false,
-      });
+      const result = await DocumentPicker.getDocumentAsync(MODEL_PICKER_OPTIONS);
       if (!result.canceled && result.assets?.length > 0) {
         const asset = result.assets[0];
         setGgufPath(asset.uri);

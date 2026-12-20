@@ -5,6 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import Feather from "@expo/vector-icons/Feather";
 import { useSettingsStore } from "@/stores/settings-store";
 import { unloadModel } from "@/services/local-llama";
+import { importModelFile, MODEL_PICKER_OPTIONS } from "@/services/model-files";
 import { useColors } from "@/theme/ThemeProvider";
 
 const fileName = (path: string | null) => (path ? path.split("/").pop() ?? "" : "");
@@ -24,7 +25,7 @@ export function VisionProjectorPicker({ onMessage }: { onMessage: (title: string
   const pick = useCallback(async () => {
     setBusy(true);
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: false });
+      const res = await DocumentPicker.getDocumentAsync(MODEL_PICKER_OPTIONS);
       if (res.canceled || !res.assets?.length) return;
       const asset = res.assets[0];
       const name = asset.name || `mmproj-${Date.now()}.gguf`;
@@ -32,11 +33,9 @@ export function VisionProjectorPicker({ onMessage }: { onMessage: (title: string
         onMessage("Not a projector", "Pick the mmproj .gguf file that came with your model.");
         return;
       }
-      const dir = `${FileSystem.documentDirectory || ""}Models/`;
-      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-      await FileSystem.copyAsync({ from: asset.uri, to: `${dir}${name}` });
+      const dest = await importModelFile(asset.uri, name);
       await unloadModel();
-      setMmprojPath(`${dir}${name}`);
+      setMmprojPath(dest);
       onMessage("Saved", "Vision projector added. The model reloads in the Agent tab and can now see attached photos.");
     } catch (e) {
       onMessage("Copy failed", (e instanceof Error && e.message) || "Could not copy the projector file. Try again.");
