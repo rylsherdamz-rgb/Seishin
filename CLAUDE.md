@@ -29,3 +29,7 @@ Delegate with full context, synthesize results back to the user.
 
 Read state at session start. Write a short reflection at session end:
 what worked, what didn't, what to change.
+
+## Git
+- Commit and push after every completed, working step (tests/typecheck green) — small, frequent commits
+  over one big one at the end. Never leave finished work only in the container.
