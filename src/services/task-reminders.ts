@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 import { todosStorage } from "@/stores/mmkv";
 import type { Todo } from "@/stores/todo-store";
 import { planReminders, type ReminderLevel } from "./reminder-plan";
+import { ensureNotificationPermission } from "./notify-core";
 import { createLogger } from "@/utils/logger";
 
 const log = createLogger("task-reminders");
@@ -96,6 +97,8 @@ export async function scheduleTaskReminders(t: Todo, now = new Date()): Promise<
   const due = t.dueDate ? new Date(t.dueDate) : null;
   const plan = planReminders(due && !isNaN(due.getTime()) ? due : null, now, levelOf(t));
   if (plan.length === 0) return 0;
+  // First reminder ever: ask here, in context, rather than at launch.
+  if (!(await ensureNotificationPermission())) return 0;
   await setupTaskReminders();
   const ids: string[] = [];
   for (const p of plan) {

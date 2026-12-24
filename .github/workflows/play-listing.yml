@@ -1,0 +1,33 @@
+name: Play store listing
+
+# Uploads the Google Play listing (title, descriptions, icon, feature graphic,
+# phone screenshots) from store/ whenever it changes on main, or on a manual run.
+# Uses the GOOGLE_SERVICE_ACCOUNT_JSON secret; the service account needs
+# "Edit store listing" access in Play Console. Edits to a published app go to
+# Google review.
+on:
+  push:
+    branches: [main]
+    paths:
+      - store/listing.md
+      - store/play/**
+      - scripts/store/play-listing.mjs
+  workflow_dispatch:
+
+concurrency:
+  group: play-listing
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/store/play-listing.mjs --dry-run
+      - name: Upload listing to Google Play
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/store/play-listing.mjs

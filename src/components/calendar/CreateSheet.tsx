@@ -54,7 +54,7 @@ export function CreateSheet({ date, onClose, onQuickAdd, onNewEvent, onTemplate,
       onClose={onClose}
       contentStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 28 + (Platform.OS === "android" ? keyboardPad : 0) }}
     >
-        <Text className="text-xl font-bold tracking-tightest text-black">{COPY.create.title}</Text>
+        <Text className="text-xl font-bold tracking-tightest text-black" accessibilityRole="header">{COPY.create.title}</Text>
         <Text className="text-xs text-ink-400 mt-0.5 mb-4">{COPY.create.subtitle(relativeDayLabel(date))}</Text>
 
         <View className="flex-row items-center gap-2 pl-4 pr-1.5 h-14 rounded-2xl bg-ink-50 border border-ink-100">
@@ -69,6 +69,7 @@ export function CreateSheet({ date, onClose, onQuickAdd, onNewEvent, onTemplate,
             onChangeText={setText}
             onSubmitEditing={submitQuick}
             returnKeyType="done"
+            enablesReturnKeyAutomatically
           />
           <TouchableOpacity
             onPress={submitQuick}
@@ -87,6 +88,7 @@ export function CreateSheet({ date, onClose, onQuickAdd, onNewEvent, onTemplate,
             <TouchableOpacity
               key={k}
               onPress={() => setKind(k)}
+              hitSlop={6}
               accessibilityRole="radio"
               accessibilityState={{ selected: kind === k }}
               className={`flex-row items-center gap-1.5 px-3 h-8 rounded-full ${kind === k ? "bg-black" : "bg-ink-50"}`}
@@ -107,7 +109,7 @@ export function CreateSheet({ date, onClose, onQuickAdd, onNewEvent, onTemplate,
           <Tile icon="maximize" label={COPY.create.tiles.scan.label} hint={COPY.create.tiles.scan.hint} onPress={() => done(onScan)} />
         </View>
 
-        <Text className="text-[11px] font-bold tracking-widest text-ink-300 mt-6 mb-2">{COPY.create.quickBlocks}</Text>
+        <Text className="text-[11px] font-bold tracking-widest text-ink-300 mt-6 mb-2" accessibilityRole="header">{COPY.create.quickBlocks}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {TEMPLATES.map((t) => (
             <TouchableOpacity
@@ -116,6 +118,7 @@ export function CreateSheet({ date, onClose, onQuickAdd, onNewEvent, onTemplate,
               accessibilityRole="button"
               accessibilityLabel={`${t.title}, ${formatDuration(t.minutes)}`}
               activeOpacity={0.7}
+              hitSlop={{ top: 2, bottom: 2 }}
               className="flex-row items-center gap-2 pl-3 pr-3.5 h-10 rounded-full border border-ink-150 bg-white"
             >
               <Feather name={t.icon} size={14} color={C.accent} />

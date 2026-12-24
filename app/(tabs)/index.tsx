@@ -101,6 +101,10 @@ export default function CalendarScreen() {
 
   const shiftWeek = useCallback((d: 1 | -1) => select(addDays(selected, d * 7)), [select, selected]);
   const shiftMonthBy = useCallback((d: 1 | -1) => setViewMonth((m) => shiftMonth(m, d)), []);
+  const toggleExpanded = useCallback(() => { setViewMonth(selected); setExpanded((v) => !v); }, [selected]);
+  const goToday = useCallback(() => select(today), [select, today]);
+  const closeCreate = useCallback(() => setCreateOpen(false), []);
+  const closeForm = useCallback(() => setForm(null), []);
 
   return (
     <View className="flex-1 bg-white">
@@ -108,8 +112,8 @@ export default function CalendarScreen() {
         month={expanded ? viewMonth : selected}
         expanded={expanded}
         showToday={selected !== today || (expanded && viewMonth.slice(0, 7) !== today.slice(0, 7))}
-        onToggleExpanded={() => { setViewMonth(selected); setExpanded((v) => !v); }}
-        onToday={() => select(today)}
+        onToggleExpanded={toggleExpanded}
+        onToday={goToday}
         onShiftMonth={shiftMonthBy}
       />
 
@@ -171,11 +175,10 @@ export default function CalendarScreen() {
 
       <Fab label={COPY.calendar.createFab} onPress={openCreate} />
 
-
       {createOpen && (
         <CreateSheet
           date={selected}
-          onClose={() => setCreateOpen(false)}
+          onClose={closeCreate}
           onQuickAdd={quickAdd}
           onNewEvent={() => openForm(selected, undefined, { fromDraft: true })}
           onTemplate={(title, mins) => {
@@ -188,7 +191,7 @@ export default function CalendarScreen() {
         />
       )}
 
-      {form && <EventFormSheet prefill={form} onClose={() => setForm(null)} />}
+      {form && <EventFormSheet prefill={form} onClose={closeForm} />}
 
       {sheetItem && <CalendarItemSheet item={sheetItem} onClose={() => setSheetItem(null)} onEdit={openEdit} />}
     </View>

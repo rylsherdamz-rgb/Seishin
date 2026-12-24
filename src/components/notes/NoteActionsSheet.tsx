@@ -38,7 +38,7 @@ export function NoteActionsSheet({ note, onClose }: Props) {
   return (
     <>
       <Sheet ref={sheetRef} open onClose={onClose} contentStyle={{ paddingTop: 4, paddingBottom: 28 }}>
-          <Text className="px-5 text-base font-semibold text-black" numberOfLines={1}>
+          <Text accessibilityRole="header" className="px-5 text-base font-semibold text-black" numberOfLines={1}>
             {live.title || live.body.split("\n")[0] || "Untitled note"}
           </Text>
           <Text className="px-5 mt-3 text-[11px] font-bold tracking-widest text-ink-500">COLOR</Text>

@@ -1,0 +1,14 @@
+{
+  "packageName": "com.seishin.app",
+  "language": "en-US",
+  "phoneScreenshots": [
+    "screenshots/01-calendar.jpg",
+    "screenshots/03-tasks.jpg",
+    "screenshots/04-add-task.jpg",
+    "screenshots/02-agenda.jpg",
+    "screenshots/05-task-detail.jpg",
+    "screenshots/06-notes.jpg",
+    "screenshots/07-alarm.jpg",
+    "screenshots/11-dark-mode.jpg"
+  ]
+}

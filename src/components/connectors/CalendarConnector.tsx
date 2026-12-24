@@ -1,23 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, Alert, Platform } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useColors } from "@/theme/ThemeProvider";
 import { Toggle } from "@/components/ui/Toggle";
-import { Segmented } from "./shared";
+import { Segmented, StatusLine } from "./shared";
 import {
   disconnectCalendars, ensureCalendarPermission, listDeviceCalendars, readSyncState,
   suggestDefaults, writeSyncState, type CalendarSyncState, type DeviceCalendar,
 } from "@/services/calendar-sync";
 import { chosenAccounts, groupCalendarsByAccount, setAccountChosen } from "@/services/calendar-sync-plan";
 
-function ago(iso: string | null): string {
-  if (!iso) return "never";
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString();
-}
+const IOS = Platform.OS === "ios";
+const PROVIDERS = IOS ? "iCloud, Google or Outlook" : "Google, Outlook or Samsung";
+const ADD_ACCOUNT_HINT = IOS
+  ? "Add your account in Settings > Calendar > Accounts and turn on Calendars, then try again."
+  : "Add your Google account in the phone's Settings > Accounts, turn on Calendar sync, then try again.";
 
 /** Two-way sync with Google / Outlook / Samsung calendars via the phone's calendar provider. */
 export function CalendarConnector() {
@@ -62,14 +59,14 @@ export function CalendarConnector() {
     setBusy(true);
     if (!(await ensureCalendarPermission())) {
       setBusy(false);
-      Alert.alert("Calendar access needed", "Allow calendar access in system settings so Seishin can sync with your Google calendar.");
+      Alert.alert("Calendar access needed", `Allow calendar access in system settings so Seishin can sync with your ${IOS ? "calendars" : "Google calendar"}.`);
       return;
     }
     const list = await listDeviceCalendars().catch(() => []);
     setCals(list);
     if (list.length === 0) {
       setBusy(false);
-      Alert.alert("No calendars found", "Add your Google account in the phone's Settings > Accounts, turn on Calendar sync, then try again.");
+      Alert.alert("No calendars found", ADD_ACCOUNT_HINT);
       return;
     }
     setState(writeSyncState({ enabled: true, ...suggestDefaults(list), lastError: null }));
@@ -78,7 +75,7 @@ export function CalendarConnector() {
   }, [sync]);
 
   const disconnect = () =>
-    Alert.alert("Disconnect calendars?", "Synced events are removed from Seishin. Nothing is deleted from your Google or phone calendars.", [
+    Alert.alert("Disconnect calendars?", "Synced events are removed from Seishin. Nothing is deleted from your calendar accounts.", [
       { text: "Cancel", style: "cancel" },
       { text: "Disconnect", style: "destructive", onPress: () => { disconnectCalendars(); setState(readSyncState()); sync(); } },
     ]);
@@ -90,9 +87,9 @@ export function CalendarConnector() {
     return (
       <View>
         <Text className="text-sm text-ink-600 leading-5">
-          See your Google, Outlook or Samsung calendar here, and send Seishin events and task deadlines back — uses the accounts already on your phone, no extra sign-in.
+          See your {PROVIDERS} calendar here, and send Seishin events and task deadlines back — uses the accounts already on your {IOS ? "iPhone" : "phone"}, no extra sign-in.
         </Text>
-        <TouchableOpacity onPress={connect} disabled={busy} accessibilityRole="button" className="mt-3 h-12 rounded-xl bg-accent flex-row items-center justify-center gap-2">
+        <TouchableOpacity onPress={connect} disabled={busy} accessibilityRole="button" className="mt-3 h-[48px] rounded-xl bg-accent flex-row items-center justify-center gap-2">
           {busy ? <ActivityIndicator color={C.onAccent} /> : <Feather name="link" size={16} color={C.onAccent} />}
           <Text className="text-[15px] font-bold text-accent-on">Connect calendars</Text>
         </TouchableOpacity>
@@ -114,20 +111,12 @@ export function CalendarConnector() {
 
   return (
     <View>
-      <View className="flex-row items-center justify-between">
-        <Text className={`flex-1 pr-3 text-[13px] font-medium ${state.lastError ? "text-danger" : "text-ink-600"}`} numberOfLines={2}>
-          {state.lastError ? state.lastError : `Synced ${ago(state.lastSync)}`}
-        </Text>
-        <TouchableOpacity onPress={sync} disabled={busy} accessibilityRole="button" className="h-10 px-4 rounded-full bg-ink-50 flex-row items-center gap-2">
-          {busy ? <ActivityIndicator size="small" color={C.black} /> : <Feather name="refresh-cw" size={14} color={C.black} />}
-          <Text className="text-[13px] font-semibold text-black">Sync now</Text>
-        </TouchableOpacity>
-      </View>
+      <StatusLine lastSync={state.lastSync} lastError={state.lastError} busy={busy} onSync={sync} />
 
       <View className="flex-row items-center justify-between mt-5 mb-1">
-        <Text className="text-xs font-bold tracking-wide text-ink-500">ACCOUNTS</Text>
+        <Text className="text-xs font-bold tracking-wide text-ink-500" accessibilityRole="header">ACCOUNTS</Text>
         {cals && accounts.length > 0 ? (
-          <TouchableOpacity onPress={() => setChooseAccounts(!chooseAccounts)} accessibilityRole="button" hitSlop={8} className="h-8 justify-center">
+          <TouchableOpacity onPress={() => setChooseAccounts(!chooseAccounts)} accessibilityRole="button" hitSlop={8} className="h-[32px] px-1 justify-center">
             <Text className="text-[13px] font-semibold text-accent">{chooseAccounts ? "Done" : "Choose accounts"}</Text>
           </TouchableOpacity>
         ) : null}
@@ -190,7 +179,7 @@ export function CalendarConnector() {
         );
       })}
 
-      <Text className="text-xs font-bold tracking-wide text-ink-500 mt-5 mb-2">SAVE SEISHIN EVENTS TO</Text>
+      <Text className="text-xs font-bold tracking-wide text-ink-500 mt-5 mb-2" accessibilityRole="header">SAVE SEISHIN EVENTS TO</Text>
       <TouchableOpacity
         onPress={() => setPickTarget(!pickTarget)}
         accessibilityRole="button"
@@ -236,7 +225,7 @@ export function CalendarConnector() {
         <Toggle value={state.exportTasks} onValueChange={(v) => update({ exportTasks: v })} />
       </View>
 
-      <TouchableOpacity onPress={disconnect} accessibilityRole="button" className="mt-3 h-11 justify-center">
+      <TouchableOpacity onPress={disconnect} accessibilityRole="button" className="mt-3 h-[44px] justify-center self-start">
         <Text className="text-sm font-semibold text-danger">Disconnect</Text>
       </TouchableOpacity>
     </View>

@@ -1,0 +1,37 @@
+# Expo Workflows: build Seishin on Expo's servers and send it to Google Play
+# (internal track, draft). Same result as the deploy-play job in
+# .github/workflows/ci.yml, but runs entirely on Expo with Expo-stored keys:
+#   - upload keystore:     `eas credentials -p android` → production → Keystore
+#   - Play service account: `eas credentials -p android` → Google Service Account
+# Run it:  npx eas-cli workflow:run deploy-play.yml
+# Push trigger is off so main isn't built twice; see ADR 0004 to switch over.
+name: Deploy to Google Play
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    name: Typecheck and tests
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - run: node scripts/store/play-listing.mjs --dry-run
+
+  build_android:
+    name: Build Android (AAB)
+    needs: [check]
+    type: build
+    params:
+      platform: android
+      profile: play
+
+  submit_android:
+    name: Submit to Google Play (internal, draft)
+    needs: [build_android]
+    type: submit
+    params:
+      profile: play
+      build_id: ${{ needs.build_android.outputs.build_id }}

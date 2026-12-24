@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { View, Text, TouchableOpacity, ScrollView, Platform } from "react-native";
 import { Stack, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
+import { BACK_ICON } from "@/components/ui/PushedHeader";
 import { useColors } from "@/theme/ThemeProvider";
 import { useSettingsStore } from "@/stores/settings-store";
 import { CalendarConnector } from "@/components/connectors/CalendarConnector";
@@ -10,6 +11,7 @@ import { TodoistConnector } from "@/components/connectors/TodoistConnector";
 import { NotionConnector } from "@/components/connectors/NotionConnector";
 import { FeedsConnector } from "@/components/connectors/FeedsConnector";
 import { AutoSyncCard } from "@/components/connectors/AutoSyncCard";
+import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { readSyncState } from "@/services/calendar-sync";
 import { feedsState, notionState, todoistState } from "@/services/connectors/state";
 
@@ -19,11 +21,12 @@ type IconName = React.ComponentProps<typeof Feather>["name"];
 export default function ConnectorsScreen() {
   const C = useColors();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardPadding();
   const nimKey = useSettingsStore((s) => s.apiKeys.nim);
   const modelPath = useSettingsStore((s) => s.modelPath);
   // One connector open at a time keeps the page short; collapsed rows show status.
   const [open, setOpen] = useState<string | null>(null);
-  const toggle = (id: string) => setOpen((o) => (o === id ? null : id));
+  const toggle = useCallback((id: string) => setOpen((o) => (o === id ? null : id)), []);
   // Re-read on collapse so statuses reflect a connect/disconnect made inside.
   const status = useMemo(() => {
     const cal = readSyncState();
@@ -42,21 +45,27 @@ export default function ConnectorsScreen() {
     <View className="flex-1 bg-white">
       <Stack.Screen options={{ headerShown: false }} />
       <View className="flex-row items-center h-14 px-1">
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-12 h-12 items-center justify-center">
-          <Feather name="arrow-left" size={22} color={C.ink800} />
+        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-[48px] h-[48px] items-center justify-center">
+          <Feather name={BACK_ICON} size={22} color={C.ink800} />
         </TouchableOpacity>
-        <Text className="text-lg font-bold text-black">Connectors</Text>
+        <Text className="text-lg font-bold text-black" accessibilityRole="header">Connectors</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: insets.bottom + 24, gap: 12 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: insets.bottom + 24 + (Platform.OS === "android" ? kb : 0), gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        // Connector forms have text fields; iOS lifts the focused one above the keyboard.
+        automaticallyAdjustKeyboardInsets
+      >
         <Text className="text-sm text-ink-600 px-1 leading-5">
-          Syncs straight between this phone and each service. No Seishin server.
+          Syncs straight between this device and each service. No Seishin server.
         </Text>
 
         <AutoSyncCard />
 
         <Section title="Calendars" />
-        <Card id="calendar" open={open} onToggle={toggle} icon="calendar" title="Phone calendars" subtitle={status.calendar ?? "Google, Outlook, Samsung"} ok={!!status.calendar}>
+        <Card id="calendar" open={open} onToggle={toggle} icon="calendar" title={Platform.OS === "ios" ? "Calendars" : "Phone calendars"} subtitle={status.calendar ?? (Platform.OS === "ios" ? "iCloud, Google, Outlook" : "Google, Outlook, Samsung")} ok={!!status.calendar}>
           <CalendarConnector />
         </Card>
         <Card id="feeds" open={open} onToggle={toggle} icon="rss" title="School calendar links" subtitle={status.feeds ?? "Canvas, Classroom, Moodle, any .ics"} ok={!!status.feeds}>
@@ -74,7 +83,7 @@ export default function ConnectorsScreen() {
         <Section title="Capture" />
         <View className="rounded-[20px] border border-ink-100 p-4">
           <Text className="text-base font-bold text-black">Photos & files</Text>
-          <Text className="text-xs text-ink-500">Assignments, notices, PDFs. Seishin finds what's due.</Text>
+          <Text className="text-xs text-ink-500 mt-0.5">Assignments, notices, PDFs. Seishin finds what's due.</Text>
           <View className="flex-row gap-2">
             <Action icon="camera" label="Camera" onPress={() => router.push({ pathname: "/capture", params: { source: "camera" } })} flex />
             <Action icon="image" label="Photos" onPress={() => router.push({ pathname: "/capture", params: { source: "photos" } })} flex />
@@ -102,7 +111,7 @@ export default function ConnectorsScreen() {
 }
 
 function Section({ title }: { title: string }) {
-  return <Text className="text-xs font-bold tracking-widest text-ink-500 px-1 mt-3">{title.toUpperCase()}</Text>;
+  return <Text accessibilityRole="header" className="text-xs font-bold tracking-widest text-ink-500 px-1 mt-3">{title.toUpperCase()}</Text>;
 }
 
 function Card({ id, open, onToggle, icon, title, subtitle, ok, children }: {
@@ -119,7 +128,7 @@ function Card({ id, open, onToggle, icon, title, subtitle, ok, children }: {
         accessibilityState={{ expanded }}
         className="flex-row items-center gap-3 p-4"
       >
-        <View className="w-11 h-11 rounded-2xl bg-ink-50 items-center justify-center">
+        <View className="w-[44px] h-[44px] rounded-2xl bg-ink-50 items-center justify-center">
           <Feather name={icon} size={20} color={C.black} />
         </View>
         <View className="flex-1">
@@ -142,7 +151,7 @@ function Action({ icon, label, onPress, flex }: { icon: IconName; label: string;
     <TouchableOpacity
       onPress={onPress}
       accessibilityRole="button"
-      className={`mt-3 h-11 rounded-xl bg-ink-50 flex-row items-center justify-center gap-2 px-3 ${flex ? "flex-1" : ""}`}
+      className={`mt-3 h-[44px] rounded-xl bg-ink-50 flex-row items-center justify-center gap-2 px-3 ${flex ? "flex-1" : ""}`}
     >
       <Feather name={icon} size={15} color={C.black} />
       <Text className="text-[13px] font-semibold text-black">{label}</Text>

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ScrollView, TouchableOpacity, View } from "react-native";
+import { ScrollView, TouchableOpacity } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useTheme } from "@/theme/ThemeProvider";
 import { NOTE_COLORS, type NoteColorId } from "@/theme/note-colors";
@@ -44,9 +44,7 @@ export const NoteColorPicker = memo(function NoteColorPicker({ value, onChange }
               <Feather name="slash" size={16} color={C.ink400} />
             ) : active ? (
               <Feather name="check" size={16} color={C.black} />
-            ) : (
-              <View />
-            )}
+            ) : null}
           </TouchableOpacity>
         );
       })}

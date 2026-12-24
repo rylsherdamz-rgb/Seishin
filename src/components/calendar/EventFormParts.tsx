@@ -9,7 +9,7 @@ import { WEEKDAY_LETTER } from "./calendar-utils";
 type IconName = React.ComponentProps<typeof Feather>["name"];
 
 export function FieldLabel({ children }: { children: string }) {
-  return <Text className="text-[11px] font-bold tracking-widest text-ink-300 mb-2 mt-5">{children}</Text>;
+  return <Text className="text-[11px] font-bold tracking-widest text-ink-300 mb-2 mt-5" accessibilityRole="header">{children}</Text>;
 }
 
 /** Tappable value tile used for date / time fields. */
@@ -32,7 +32,7 @@ export function FieldCard({ icon, label, value, onPress, className = "" }: {
       <Feather name={icon} size={16} color={C.ink500} />
       <View className="flex-1">
         <Text className="text-[10px] font-semibold text-ink-400">{label}</Text>
-        <Text className="text-[15px] font-semibold text-black">{value}</Text>
+        <Text className="text-[15px] font-semibold text-black" numberOfLines={1}>{value}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -79,6 +79,7 @@ export function WeekdayPicker({ value, onToggle }: { value: number[]; onToggle: 
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
             accessibilityLabel={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]}
+            hitSlop={2}
             className={`w-10 h-10 rounded-full items-center justify-center ${on ? "bg-accent" : "bg-ink-50 border border-ink-100"}`}
           >
             <Text className={`text-xs font-bold ${on ? "text-accent-on" : "text-ink-500"}`}>{label}</Text>
@@ -102,6 +103,7 @@ export function SwitchRow({ icon, label, value, onChange }: {
       activeOpacity={0.7}
       className="flex-row items-center gap-3 px-4 h-14 rounded-2xl bg-ink-50 border border-ink-75 mt-3"
       accessibilityRole="switch"
+      accessibilityLabel={label}
       accessibilityState={{ checked: value }}
     >
       <Feather name={icon} size={16} color={C.ink500} />
@@ -134,6 +136,7 @@ export function NotesBox({ notes, onChangeNotes, attachments, onRemove, onCamera
         value={notes}
         onChangeText={onChangeNotes}
         multiline
+        accessibilityLabel={COPY.form.notesPlaceholder}
         textAlignVertical="top"
         style={{ paddingVertical: 0 }}
       />
@@ -173,7 +176,7 @@ export function NotesBox({ notes, onChangeNotes, attachments, onRemove, onCamera
 function ToolButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const C = useColors();
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7} accessibilityRole="button" className="flex-row items-center gap-1.5 px-2.5 py-3">
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label} className="flex-row items-center gap-1.5 px-2.5 min-h-[44px]">
       <Feather name={icon} size={15} color={C.ink500} />
       <Text className="text-xs font-semibold text-ink-600">{label}</Text>
     </TouchableOpacity>

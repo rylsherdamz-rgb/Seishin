@@ -99,7 +99,8 @@ let running: Promise<number> | null = null;
 export function refreshEventAlarms(events: CalendarEvent[], now = new Date()): Promise<number> {
   if (running) return running;
   running = (async () => {
-    if (!(await ensureNotificationPermission())) return 0;
+    // Runs on launch, after syncs and in the background: check, never prompt.
+    if (!(await ensureNotificationPermission({ prompt: false }))) return 0;
     await ensureEventChannels();
     const plan = planEventAlarms(events, now);
     const keep = new Set(plan.map((s) => s.key));

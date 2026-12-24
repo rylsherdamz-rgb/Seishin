@@ -95,12 +95,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <View className="flex-1 bg-white">
-      <View className="h-12 px-6 flex-row items-center justify-between">
+      <View className="h-[48px] px-6 flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           {PAGES.map((p, i) => <Dot key={p.key} index={i} progress={progress} />)}
         </View>
         {step < last ? (
-          <TouchableOpacity onPress={() => goTo(last)} hitSlop={12} accessibilityRole="button">
+          <TouchableOpacity onPress={() => goTo(last)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Skip intro">
             <Text className="text-sm font-semibold text-ink-400">Skip</Text>
           </TouchableOpacity>
         ) : null}

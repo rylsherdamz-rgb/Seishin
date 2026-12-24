@@ -1,6 +1,6 @@
-import { View, Text, TouchableOpacity, Alert, Platform } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
-import { useColors } from "@/theme/ThemeProvider";
+import { View, Text, Alert, Platform } from "react-native";
+import type Feather from "@expo/vector-icons/Feather";
+import { SectionHeader, SettingsGroup, SettingsRow } from "./SettingsGroup";
 
 type IconName = React.ComponentProps<typeof Feather>["name"];
 
@@ -25,30 +25,31 @@ async function pin(name: string, label: string) {
   }
 }
 
-/** Settings block: put Seishin widgets on the home screen (Android). */
+const AddBadge = (
+  <View className="h-[32px] px-3 rounded-full bg-white items-center justify-center">
+    <Text className="text-xs font-semibold text-black">Add</Text>
+  </View>
+);
+
+/** Settings block: put Seishin widgets on the home screen (Android only — iOS has no widget extension yet). */
 export function WidgetsSection() {
-  const C = useColors();
   if (Platform.OS !== "android") return null;
   return (
-    <View className="rounded-[20px] bg-ink-50 overflow-hidden mb-4">
-      {WIDGETS.map((w, i) => (
-        <View key={w.name}>
-          {i > 0 ? <View className="h-px bg-ink-75 mx-4" /> : null}
-          <TouchableOpacity onPress={() => pin(w.name, w.label)} accessibilityRole="button" accessibilityLabel={`Add ${w.label} widget`} className="flex-row items-center gap-3 min-h-[60px] px-4">
-            <View className="w-9 h-9 bg-white rounded-xl items-center justify-center">
-              <Feather name={w.icon} size={16} color={C.black} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-[15px] font-semibold text-black">{w.label}</Text>
-              <Text className="text-xs mt-0.5 text-ink-500">{w.sub}</Text>
-            </View>
-            <View className="h-8 px-3 rounded-full bg-white items-center justify-center">
-              <Text className="text-xs font-semibold text-black">Add</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-      ))}
-      <Text className="text-xs text-ink-500 px-4 pb-3 pt-1">Widgets follow your theme and update as your calendar and tasks change.</Text>
-    </View>
+    <>
+      <SectionHeader title="Home screen widgets" />
+      <SettingsGroup footer="Widgets follow your theme and update as your calendar and tasks change.">
+        {WIDGETS.map((w) => (
+          <SettingsRow
+            key={w.name}
+            icon={w.icon}
+            label={w.label}
+            sub={w.sub}
+            right={AddBadge}
+            onPress={() => pin(w.name, w.label)}
+            accessibilityLabel={`Add ${w.label} widget`}
+          />
+        ))}
+      </SettingsGroup>
+    </>
   );
 }

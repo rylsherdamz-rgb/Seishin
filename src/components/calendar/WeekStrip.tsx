@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { weekOf, WEEKDAY_SHORT } from "./calendar-utils";
+import { dayA11yLabel } from "./MonthGrid";
 import type { DayMarks } from "./MonthGrid";
 import { keyToDate } from "@/utils/recurrence";
 import { useThemeStore } from "@/stores/theme-store";
@@ -49,6 +50,7 @@ export const WeekStrip = memo(function WeekStrip({ selected, today, marks, onSel
               activeOpacity={0.7}
               className={`flex-1 items-center py-2 rounded-2xl ${isSel ? "bg-accent" : isToday ? "bg-ink-50" : ""}`}
               accessibilityRole="button"
+              accessibilityLabel={dayA11yLabel(key, load, isToday)}
               accessibilityState={{ selected: isSel }}
             >
               <Text className={`text-[11px] font-semibold ${isSel ? "text-accent-on opacity-80" : "text-ink-300"}`}>

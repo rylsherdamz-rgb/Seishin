@@ -5,11 +5,14 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "seishin",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.seishin.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.seishin.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -141,6 +144,7 @@
           ]
         }
       ],
+      "./plugins/with-scene-lifecycle",
       "./plugins/with-seishin-alarms",
       [
         "expo-build-properties",

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { TouchableOpacity } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import Feather from "@expo/vector-icons/Feather";
@@ -11,14 +12,16 @@ interface FabProps {
   bottom?: number;
 }
 
+const ENTER = ZoomIn.delay(120).duration(220);
+
 /** Primary floating action — one per screen, bottom-right, accent colored. */
-export function Fab({ icon = "plus", label, onPress, bottom = 20 }: FabProps) {
+export const Fab = memo(function Fab({ icon = "plus", label, onPress, bottom = 20 }: FabProps) {
   const C = useColors();
   return (
-    <Animated.View entering={ZoomIn.delay(120).duration(220)} className="absolute right-5" style={{ bottom }}>
+    <Animated.View entering={ENTER} className="absolute right-5" style={{ bottom }}>
       <TouchableOpacity
         onPress={onPress}
-        activeOpacity={0.85}
+        activeOpacity={0.75}
         accessibilityRole="button"
         accessibilityLabel={label}
         className="w-[60px] h-[60px] rounded-[20px] bg-accent items-center justify-center shadow-float"
@@ -27,4 +30,4 @@ export function Fab({ icon = "plus", label, onPress, bottom = 20 }: FabProps) {
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});

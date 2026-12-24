@@ -26,11 +26,18 @@ export function ScreenHeader({
     <View className={`px-5 pt-4 pb-3 flex-row items-center gap-3 ${className}`}>
       {leading}
       <View className="flex-1">
-        <Text className="text-[30px] font-extrabold tracking-tightest text-black">
+        <Text
+          className="text-[30px] font-extrabold tracking-tightest text-black"
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.3}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-[13px] font-semibold text-ink-500 mt-0.5">{subtitle}</Text>
+          <Text className="text-[13px] font-semibold text-ink-500 mt-0.5" maxFontSizeMultiplier={1.5}>{subtitle}</Text>
         ) : null}
       </View>
       {actions ? <View className="flex-row items-center gap-2">{actions}</View> : null}

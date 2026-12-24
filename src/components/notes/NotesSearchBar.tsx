@@ -23,6 +23,8 @@ export const NotesSearchBar = memo(function NotesSearchBar({ value, onChange, la
         value={value}
         onChangeText={onChange}
         returnKeyType="search"
+        autoCorrect={false}
+        clearButtonMode="never"
         accessibilityLabel="Search your notes"
       />
       {value ? (

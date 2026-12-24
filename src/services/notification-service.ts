@@ -227,7 +227,8 @@ export async function snoozeAlarm(minutes = 1): Promise<void> {
  * events) and the rolling task-reminder top-up.
  */
 export async function refreshAllReminders(): Promise<void> {
-  if (!(await ensureNotificationPermission())) return;
+  // Check only: launch never shows the permission dialog (see notify-core).
+  if (!(await ensureNotificationPermission({ prompt: false }))) return;
   await ensureEventChannels();
   const { useCalendarStore } = require("@/stores/calendar-store") as typeof import("@/stores/calendar-store");
   const { useTodoStore } = require("@/stores/todo-store") as typeof import("@/stores/todo-store");

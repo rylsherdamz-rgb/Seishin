@@ -21,6 +21,15 @@ interface MonthGridProps {
   onSwipe: (delta: 1 | -1) => void;
 }
 
+/** Screen-reader label for a day cell: "Tuesday, December 24, today, 3 items". */
+export function dayA11yLabel(key: string, items: number, isToday: boolean): string {
+  const date = keyToDate(key).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const parts = [date];
+  if (isToday) parts.push("today");
+  if (items) parts.push(`${items} ${items === 1 ? "item" : "items"}`);
+  return parts.join(", ");
+}
+
 /** Swipeable month grid: tap selects, long-press quick-creates, swipe changes month. */
 export const MonthGrid = memo(function MonthGrid({ month, selected, today, marks, onSelect, onLongPress, onSwipe }: MonthGridProps) {
   const weekStart = useThemeStore((s) => s.weekStart);
@@ -40,7 +49,7 @@ export const MonthGrid = memo(function MonthGrid({ month, selected, today, marks
   return (
     <GestureDetector gesture={swipe}>
       <Animated.View key={month} entering={FadeIn.duration(180)} className="px-2">
-        <View className="flex-row mb-1">
+        <View className="flex-row mb-1" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {rows[0].map((key) => WEEKDAY_LETTER[keyToDate(key).getDay()]).map((l, i) => (
             <Text key={i} className="flex-1 text-center text-[11px] font-semibold text-ink-300">
               {l}
@@ -99,6 +108,7 @@ const DayCell = memo(function DayCell({ dateKey, inMonth, isToday, isSelected, m
       className="flex-1 items-center py-1"
       style={{ height: 46 }}
       accessibilityRole="button"
+      accessibilityLabel={dayA11yLabel(dateKey, (marks?.events ?? 0) + (marks?.todos ?? 0), isToday)}
       accessibilityState={{ selected: isSelected }}
     >
       <View className={`w-8 h-8 rounded-full items-center justify-center ${circle}`}>

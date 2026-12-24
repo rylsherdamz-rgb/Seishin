@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StatusBar as RNStatusBar, Linking } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from "react-native-reanimated";
 import * as ExpoSplashScreen from "expo-splash-screen";
@@ -20,8 +20,23 @@ import { useAutoSync } from "@/hooks/useAutoSync";
 // Defines the background sync task at module load (required by the OS scheduler).
 import "@/services/background-sync";
 import { ThemeProvider, ThemeScope, useTheme } from "@/theme/ThemeProvider";
+import { launchArgs } from "@/utils/launch-args";
+import { THEMES, type ThemeMode } from "@/theme/themes";
+
+const LAUNCH = launchArgs();
+if (LAUNCH.theme && (LAUNCH.theme === "system" || LAUNCH.theme in THEMES)) {
+  useThemeStore.getState().setMode(LAUNCH.theme as ThemeMode);
+}
 
 ExpoSplashScreen.preventAutoHideAsync();
+
+const IOS = Platform.OS === "ios";
+// The Compose Host is only needed on Android. On iOS the SwiftUI Host would
+// wrap the whole RN tree in a hosting view (SwiftUI safe-area/keyboard layout
+// over native navigation); the bottom sheet brings its own Host anyway.
+const RootHost = IOS ? View : Host;
+// iOS: the native push (parallax + edge swipe-back) instead of a custom slide.
+const PUSH = IOS ? "default" : "slide_from_right";
 
 function SplashScreen() {
   const logoScale = useSharedValue(0.6);
@@ -57,7 +72,6 @@ export default function RootLayout() {
 
 function AppShell() {
   const { colors: T, dark } = useTheme();
-  const barStyle = dark ? "light-content" : "dark-content";
   const [phase, setPhase] = useState<"splash" | "loading" | "onboarding" | "app">("splash");
   const router = useRouter();
   useNotifications();
@@ -67,7 +81,7 @@ function AppShell() {
   useEffect(() => { useSettingsStore.getState().loadSettings(); }, []);
 
   useEffect(() => {
-    const seen = settingsStorage.getBoolean("hasSeenOnboarding");
+    const seen = LAUNCH.skipOnboarding || settingsStorage.getBoolean("hasSeenOnboarding");
     // Short branded beat, then straight in: the stores read synchronously from
     // MMKV, so the only wait is letting the logo land (300 ms) and register.
     const t = setTimeout(() => {
@@ -86,6 +100,8 @@ function AppShell() {
     Linking.getInitialURL()
       .then((url) => {
         if (!url || !/^seishin:\/\/\/?open\b/.test(url)) router.replace(home);
+        // Simulator QA: open the requested screen on top of the home tab.
+        if (LAUNCH.route) setTimeout(() => router.push(LAUNCH.route as never), 50);
       })
       .catch(() => router.replace(home));
   }, [phase]);
@@ -98,7 +114,6 @@ function AppShell() {
     return (
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1 }}>
-          <RNStatusBar backgroundColor={T.white} barStyle={barStyle} />
           <StatusBar style={dark ? "light" : "dark"} />
           <Onboarding
             onDone={() => {
@@ -114,19 +129,19 @@ function AppShell() {
   return (
     <ErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <Host style={{ flex: 1 }}>
+        <RootHost style={{ flex: 1 }}>
         <SafeAreaProvider>
           <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
-            <RNStatusBar backgroundColor={T.white} barStyle={barStyle} />
             <StatusBar style={dark ? "light" : "dark"} />
             <Stack screenOptions={{ headerShown: false, animation: "fade_from_bottom", contentStyle: { backgroundColor: T.white } }}>
               <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-              <Stack.Screen name="todo" options={{ animation: "slide_from_right" }} />
-              <Stack.Screen name="invites" options={{ animation: "slide_from_right" }} />
-              <Stack.Screen name="note" options={{ animation: "slide_from_right" }} />
+              <Stack.Screen name="todo" options={{ animation: PUSH }} />
+              <Stack.Screen name="invites" options={{ animation: PUSH }} />
+              <Stack.Screen name="note" options={{ animation: PUSH }} />
               <Stack.Screen name="capture" options={{ animation: "slide_from_bottom" }} />
-              <Stack.Screen name="task" options={{ animation: "slide_from_right" }} />
-              <Stack.Screen name="connectors" options={{ animation: "slide_from_right" }} />
+              <Stack.Screen name="task" options={{ animation: PUSH }} />
+              <Stack.Screen name="connectors" options={{ animation: PUSH }} />
+              <Stack.Screen name="models" options={{ animation: PUSH }} />
               <Stack.Screen name="open" options={{ animation: "none" }} />
             </Stack>
             {/* The alarm screen is designed dark-on-light-ink; pin it to the base palette. */}
@@ -135,7 +150,7 @@ function AppShell() {
             </ThemeScope>
           </SafeAreaView>
         </SafeAreaProvider>
-        </Host>
+        </RootHost>
       </GestureHandlerRootView>
     </ErrorBoundary>
   );

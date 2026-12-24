@@ -89,14 +89,17 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
                 <Feather name="calendar" size={16} color={T.white} />
               </View>
               <View className="flex-1">
-                <Text className="text-lg font-semibold tracking-tightest text-black">{event.title}</Text>
+                <Text className="text-lg font-semibold tracking-tightest text-black" accessibilityRole="header">{event.title}</Text>
                 {!!event.source && (
                   <Text className="text-xs text-ink-400 capitalize">Source: {event.source}</Text>
                 )}
               </View>
               <TouchableOpacity
                 onPress={() => go(`/note?eventId=${event.id}`)}
-                className="flex-row items-center gap-1.5 h-9 px-3.5 bg-black rounded-full"
+                accessibilityRole="button"
+                accessibilityLabel="Add a note to this event"
+                hitSlop={4}
+                className="flex-row items-center gap-1.5 h-[36px] px-3.5 bg-black rounded-full"
                 activeOpacity={0.8}
               >
                 <Feather name="plus" size={14} color={T.white} />
@@ -165,6 +168,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
                   <TouchableOpacity
                     key={n.id}
                     onPress={() => go(`/note?id=${n.id}`)}
+                    accessibilityRole="button"
                     className="flex-row items-center gap-3 bg-ink-50 rounded-xl px-4 py-3 mb-1.5"
                     activeOpacity={0.7}
                   >
@@ -188,6 +192,10 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
                   <View key={t.id} className="flex-row items-center gap-3 bg-ink-50 rounded-xl px-4 py-3 mb-1.5">
                     <TouchableOpacity
                       onPress={() => { onTodoToggle?.(t.id); }}
+                      hitSlop={12}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: !!t.completed }}
+                      accessibilityLabel={t.title}
                       className={`w-6 h-6 rounded-md border-2 items-center justify-center ${
                         t.completed ? "bg-black border-black" : "border-ink-300"
                       }`}
@@ -221,7 +229,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
               {onEventEdit && (
                 <TouchableOpacity
                   onPress={() => closeThen(() => onEventEdit(event))}
-                  className="flex-1 h-11 bg-ink-100 rounded-xl items-center justify-center flex-row gap-2"
+                  className="flex-1 h-[44px] bg-ink-100 rounded-xl items-center justify-center flex-row gap-2"
                   activeOpacity={0.7}
                 >
                   <Feather name="edit-2" size={14} color={T.black} />
@@ -230,7 +238,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
               )}
               <TouchableOpacity
                 onPress={() => go(`/todo?eventId=${event.id}`)}
-                className="flex-1 h-11 bg-ink-100 rounded-xl items-center justify-center flex-row gap-2"
+                className="flex-1 h-[44px] bg-ink-100 rounded-xl items-center justify-center flex-row gap-2"
                 activeOpacity={0.7}
               >
                 <Feather name="check-square" size={14} color={T.black} />
@@ -238,7 +246,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity onPress={handleDelete} className="h-12 border border-danger rounded-xl items-center justify-center flex-row gap-2">
+            <TouchableOpacity onPress={handleDelete} accessibilityRole="button" className="h-[48px] border border-danger rounded-xl items-center justify-center flex-row gap-2">
               <Feather name="trash-2" size={14} color={T.danger} />
               <Text className="text-sm font-medium text-danger">Delete Event</Text>
             </TouchableOpacity>
@@ -248,7 +256,10 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
             <View className="flex-row items-center gap-3 mb-5">
               <TouchableOpacity
                 onPress={() => { onTodoToggle?.(todo.todoId || todo.id); closeThen(); }}
-                className={`w-10 h-10 rounded-full items-center justify-center ${todo.completed ? "bg-black" : "bg-ink-100"}`}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!todo.completed }}
+                accessibilityLabel={todo.completed ? "Mark not done" : "Mark done"}
+                className={`w-[44px] h-[44px] rounded-full items-center justify-center ${todo.completed ? "bg-black" : "bg-ink-100"}`}
               >
                 <Feather name="check" size={16} color={todo.completed ? T.white : T.ink500} />
               </TouchableOpacity>
@@ -284,7 +295,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
             <View className="flex-row gap-3 mt-auto">
               <TouchableOpacity
                 onPress={() => { onTodoToggle?.(todo.todoId || todo.id); closeThen(); }}
-                className={`flex-1 h-12 rounded-xl items-center justify-center flex-row gap-2 ${
+                className={`flex-1 h-[48px] rounded-xl items-center justify-center flex-row gap-2 ${
                   todo.completed ? "border border-ink-200" : "bg-black"
                 }`}
               >
@@ -293,7 +304,7 @@ export function ItemSheet({ event, todo, onEventDelete, onEventEdit, onTodoToggl
                   {todo.completed ? "Reopen" : "Complete"}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleDelete} className="flex-1 h-12 border border-danger rounded-xl items-center justify-center flex-row gap-2">
+              <TouchableOpacity onPress={handleDelete} accessibilityRole="button" className="flex-1 h-[48px] border border-danger rounded-xl items-center justify-center flex-row gap-2">
                 <Feather name="trash-2" size={14} color={T.danger} />
                 <Text className="text-sm font-medium text-danger">Delete</Text>
               </TouchableOpacity>

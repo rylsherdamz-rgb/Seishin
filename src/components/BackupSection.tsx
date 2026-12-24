@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
-import { useColors } from "@/theme/ThemeProvider";
+import { Alert, Platform } from "react-native";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsGroup";
 import { exportBackup, lastBackupAt, pickBackup, restoreBackup } from "@/services/backup-io";
 import type { Backup, BackupCounts } from "@/services/backup";
 
@@ -14,9 +13,12 @@ function since(iso: string | null): string {
   return days === 0 ? "Last backup today" : `Last backup ${days} day${days > 1 ? "s" : ""} ago`;
 }
 
+const TIP = Platform.OS === "ios"
+  ? "Tip: save to iCloud Drive or Google Drive so a lost or new phone gets everything back. API keys and sign-ins are never included."
+  : "Tip: save to Google Drive so a lost or new phone gets everything back. API keys and sign-ins are never included.";
+
 /** Settings block: save everything to a file (e.g. Google Drive) and restore it. */
 export function BackupSection() {
-  const C = useColors();
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
   const [last, setLast] = useState(lastBackupAt);
   const stale = !last || Date.now() - Date.parse(last) > 14 * 86400000;
@@ -70,28 +72,9 @@ export function BackupSection() {
   };
 
   return (
-    <View className="rounded-[20px] bg-ink-50 overflow-hidden mb-4">
-      <Row icon="upload-cloud" label="Back up now" sub={since(last)} warn={stale} busy={busy === "export"} onPress={doExport} />
-      <View className="h-px bg-ink-75 mx-4" />
-      <Row icon="download-cloud" label="Restore from a backup" sub="Merge with what's here, or replace it" busy={busy === "import"} onPress={doImport} />
-      <Text className="text-xs text-ink-500 px-4 pb-3 -mt-1">
-        Tip: save to Google Drive so a lost or new phone gets everything back. API keys and sign-ins are never included.
-      </Text>
-    </View>
+    <SettingsGroup footer={TIP}>
+      <SettingsRow icon="upload-cloud" label="Back up now" sub={since(last)} warn={stale} busy={busy === "export"} disabled={!!busy} onPress={doExport} />
+      <SettingsRow icon="download-cloud" label="Restore from a backup" sub="Merge with what's here, or replace it" busy={busy === "import"} disabled={!!busy} onPress={doImport} />
+    </SettingsGroup>
   );
-
-  function Row({ icon, label, sub, warn, busy: rowBusy, onPress }: { icon: React.ComponentProps<typeof Feather>["name"]; label: string; sub: string; warn?: boolean; busy: boolean; onPress: () => void }) {
-    return (
-      <TouchableOpacity onPress={onPress} disabled={!!busy} accessibilityRole="button" className="flex-row items-center gap-3 min-h-[60px] px-4">
-        <View className="w-9 h-9 bg-white rounded-xl items-center justify-center">
-          {rowBusy ? <ActivityIndicator size="small" color={C.black} /> : <Feather name={icon} size={16} color={C.black} />}
-        </View>
-        <View className="flex-1">
-          <Text className="text-[15px] font-semibold text-black">{label}</Text>
-          <Text className={`text-xs mt-0.5 ${warn ? "text-danger" : "text-ink-500"}`}>{sub}</Text>
-        </View>
-        <Feather name="chevron-right" size={16} color={C.ink300} />
-      </TouchableOpacity>
-    );
-  }
 }

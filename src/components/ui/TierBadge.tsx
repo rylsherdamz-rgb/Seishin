@@ -15,7 +15,7 @@ export const TierBadge = memo(function TierBadge({ modelId, className = "" }: { 
   const s = STYLES[tier] ?? STYLES.unknown;
   return (
     <View className={`px-2 py-0.5 rounded-full ${s.box} ${className}`}>
-      <Text className={`text-2xs font-semibold ${s.text}`}>{getTierLabel(tier)}</Text>
+      <Text className={`text-2xs font-semibold ${s.text}`} maxFontSizeMultiplier={1.3}>{getTierLabel(tier)}</Text>
     </View>
   );
 });

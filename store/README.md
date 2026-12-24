@@ -1,5 +1,12 @@
 # Play Store assets
 
+**Automated upload:** `store/play/` holds the exact files Play gets: a 512×512
+icon, the feature graphic and JPEG screenshots. Regenerate them with
+`npm run play:assets`, and set the order in `store/play/listing.json` (8
+maximum). Text comes from `listing.md`. Pushing changes to main runs
+`.github/workflows/play-listing.yml`, which uploads everything. To check
+without uploading: `node scripts/store/play-listing.mjs --dry-run`.
+
 Everything for the Seishin store listing, captured from the real app (release
 build, Infinix X6812B) over adb with sample data — no personal data.
 

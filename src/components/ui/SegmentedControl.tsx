@@ -1,5 +1,6 @@
+import { memo } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
-import { useColors } from "@/theme/ThemeProvider";
+import { CHROME_FONT_SCALE, hitSlopFor } from "./touch";
 
 interface SegmentedControlProps<T extends string> {
   options: { label: string; value: T }[];
@@ -8,20 +9,24 @@ interface SegmentedControlProps<T extends string> {
   size?: "small" | "medium";
 }
 
-export function SegmentedControl<T extends string>({
+// Static per-size styles: no new style objects per render.
+const SIZES = {
+  small: { track: { height: 36 }, pill: { height: 28 }, slop: hitSlopFor(36, 1000) },
+  medium: { track: { height: 44 }, pill: { height: 36 }, slop: undefined },
+} as const;
+
+function SegmentedControlImpl<T extends string>({
   options,
   value,
   onChange,
   size = "medium",
 }: SegmentedControlProps<T>) {
-  const C = useColors();
-  const height = size === "small" ? 36 : 44;
-  const pillHeight = height - 8;
-
+  const s = SIZES[size];
   return (
     <View
       className="flex-row bg-ink-50 rounded-2xl p-1"
-      style={{ height }}
+      style={s.track}
+      accessibilityRole="tablist"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -29,21 +34,21 @@ export function SegmentedControl<T extends string>({
           <TouchableOpacity
             key={option.value}
             onPress={() => onChange(option.value)}
-            activeOpacity={0.8}
+            activeOpacity={0.6}
+            hitSlop={s.slop}
             accessibilityRole="tab"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
-            className="flex-1 items-center justify-center rounded-xl"
-            style={{
-              height: pillHeight,
-              backgroundColor: active ? C.white : "transparent",
-              shadowColor: active ? "#000000" : "transparent",
-              shadowOpacity: active ? 0.08 : 0,
-              shadowRadius: 4,
-              shadowOffset: { width: 0, height: 1 },
-              elevation: active ? 2 : 0,
-            }}
+            // Lift via the cross-platform boxShadow token (no Android-only
+            // `elevation` / iOS-only shadow* props).
+            className={`flex-1 items-center justify-center rounded-xl ${
+              active ? "bg-white shadow-subtle" : "bg-transparent"
+            }`}
+            style={s.pill}
           >
             <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={CHROME_FONT_SCALE}
               className={`text-[13px] font-bold ${active ? "text-black" : "text-ink-500"}`}
             >
               {option.label}
@@ -54,3 +59,5 @@ export function SegmentedControl<T extends string>({
     </View>
   );
 }
+
+export const SegmentedControl = memo(SegmentedControlImpl) as typeof SegmentedControlImpl;

@@ -64,10 +64,10 @@ export function FeedsConnector() {
           <View className="flex-row items-center gap-2">
             <Feather name="rss" size={15} color={C.ink600} />
             <Text className="flex-1 text-[15px] font-semibold text-black" numberOfLines={1}>{f.name}</Text>
-            <TouchableOpacity onPress={() => syncOne(f)} accessibilityRole="button" accessibilityLabel={`Refresh ${f.name}`} className="w-10 h-10 items-center justify-center">
+            <TouchableOpacity onPress={() => syncOne(f)} accessibilityRole="button" accessibilityLabel={`Refresh ${f.name}`} className="w-[44px] h-[44px] items-center justify-center">
               {busy === f.id ? <ActivityIndicator size="small" color={C.black} /> : <Feather name="refresh-cw" size={15} color={C.ink700} />}
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => remove(f)} accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`} className="w-10 h-10 items-center justify-center">
+            <TouchableOpacity onPress={() => remove(f)} accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`} className="w-[44px] h-[44px] items-center justify-center">
               <Feather name="trash-2" size={15} color={C.ink700} />
             </TouchableOpacity>
           </View>
@@ -83,7 +83,7 @@ export function FeedsConnector() {
       <Field label="Calendar link (.ics)" value={url} onChange={setUrl} placeholder="https://… or webcal://…" />
       <PrimaryButton label="Subscribe" icon="plus" onPress={add} busy={busy === "new"} disabled={url.trim().length < 12} />
 
-      <TouchableOpacity onPress={() => setShowHelp((v) => !v)} accessibilityRole="button" className="mt-3 h-10 flex-row items-center gap-1.5">
+      <TouchableOpacity onPress={() => setShowHelp((v) => !v)} accessibilityRole="button" className="mt-3 h-[44px] flex-row items-center gap-1.5">
         <Feather name={showHelp ? "chevron-up" : "help-circle"} size={14} color={C.ink600} />
         <Text className="text-[13px] font-semibold text-ink-700">Where do I find the link?</Text>
       </TouchableOpacity>
