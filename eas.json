@@ -20,12 +20,28 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "credentialsSource": "local"
+      "credentialsSource": "local",
+      "ios": {
+        "credentialsSource": "remote"
+      }
     },
     "apk": {
       "extends": "production",
       "android": {
         "buildType": "apk"
+      }
+    },
+    "ios-simulator": {
+      "extends": "development",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "play": {
+      "extends": "production",
+      "credentialsSource": "remote",
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },
@@ -33,6 +49,12 @@
     "production": {
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
+    "play": {
+      "android": {
         "track": "internal",
         "releaseStatus": "draft"
       }

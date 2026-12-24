@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:ci
+      # Store listing text limits and image sizes (no upload).
+      - run: node scripts/store/play-listing.mjs --dry-run
       # Dates are stored in UTC but shown by local day; catch day-shift bugs east of UTC.
       - run: npm test -- --ci
         env:
