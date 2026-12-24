@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { View, TextInput, Text } from "react-native";
-import { useColors } from "@/theme/ThemeProvider";
+import { useTheme } from "@/theme/ThemeProvider";
 
 type InputVariant = "filled" | "underline";
 
@@ -18,7 +18,7 @@ interface InputProps {
   className?: string;
 }
 
-export function Input({
+export const Input = memo(function Input({
   label,
   value,
   onChangeText,
@@ -31,8 +31,10 @@ export function Input({
   autoCapitalize,
   className = "",
 }: InputProps) {
-  const T = useColors();
+  const { colors: T, dark } = useTheme();
   const [focused, setFocused] = useState(false);
+  const onFocus = useCallback(() => setFocused(true), []);
+  const onBlur = useCallback(() => setFocused(false), []);
 
   const base =
     variant === "filled"
@@ -55,14 +57,22 @@ export function Input({
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={T.ink300}
         secureTextEntry={secureTextEntry}
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        // iOS: keyboard follows the app theme, not the OS; native clear button
+        // on single-line fields. Cursor/selection use the theme's ink.
+        keyboardAppearance={dark ? "dark" : "light"}
+        clearButtonMode={multiline || secureTextEntry ? "never" : "while-editing"}
+        selectionColor={T.accent}
+        cursorColor={T.black}
+        accessibilityLabel={label ?? placeholder}
+        accessibilityHint={error}
         className={`text-base text-black ${base} ${errorBorder} ${
           multiline ? "min-h-[80px] py-3" : "h-12"
         }`}
@@ -70,4 +80,4 @@ export function Input({
       {error && <Text className="text-xs text-danger mt-1">{error}</Text>}
     </View>
   );
-}
+});

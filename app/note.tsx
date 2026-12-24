@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, type GestureResponderEvent } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Platform, type GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { launchCameraAsync, launchImageLibraryAsync } from "expo-image-picker";
@@ -23,6 +23,7 @@ import { formatClock } from "@/components/calendar/calendar-utils";
 
 /** Height of the bottom app bar (excluding the safe-area inset). */
 const BAR_H = 56;
+const IOS = Platform.OS === "ios";
 
 function editedLabel(iso: string | null): string {
   if (!iso) return "";
@@ -176,10 +177,19 @@ export default function NoteEditorScreen() {
     persist({ pinned: next });
   }, [pinned, persist]);
 
+  // Latest values for callbacks handed to memoized children (bottom bar,
+  // photo grid, colour picker): those stay referentially stable, so typing a
+  // character no longer re-renders them.
+  const latest = useRef({ persist, attachments });
+  latest.current = { persist, attachments };
+
   const changeColor = useCallback((c: NoteColorId) => {
     setColor(c);
-    persist({ color: c });
-  }, [persist]);
+    latest.current.persist({ color: c });
+  }, []);
+  const openAddSheet = useCallback(() => setAddSheet(true), []);
+  const openMoreSheet = useCallback(() => setMoreSheet(true), []);
+  const togglePalette = useCallback(() => setPaletteOpen((v) => !v), []);
 
   const addTag = useCallback(() => {
     const t = tagInput.trim().replace(/^#/, "").toLowerCase().slice(0, 40);
@@ -197,10 +207,10 @@ export default function NoteEditorScreen() {
   }, [tags, persist]);
 
   const removeAttachment = useCallback((attId: string) => {
-    const next = attachments.filter((a) => a.id !== attId);
+    const next = latest.current.attachments.filter((a) => a.id !== attId);
     setAttachments(next);
-    persist({ attachments: next });
-  }, [attachments, persist]);
+    latest.current.persist({ attachments: next });
+  }, []);
 
   const makeCopy = useCallback(() => {
     const now = new Date().toISOString();
@@ -336,10 +346,11 @@ export default function NoteEditorScreen() {
       {/* Top app bar — plain icon buttons, Material 3 style. */}
       <View className="flex-row items-center justify-between px-1 h-14">
         <TouchableOpacity onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back" className="w-12 h-12 rounded-full items-center justify-center">
-          <Feather name="arrow-left" size={22} color={T.ink800} />
+          {/* Platform idiom: chevron on iOS, arrow on Android. */}
+          <Feather name={IOS ? "chevron-left" : "arrow-left"} size={IOS ? 28 : 22} color={T.ink800} />
         </TouchableOpacity>
         <View className="flex-row items-center">
-          {ocrBusy && <ActivityIndicator size="small" color={T.ink500} style={{ marginRight: 8 }} />}
+          {ocrBusy && <ActivityIndicator size="small" color={T.ink500} style={{ marginRight: 8 }} accessibilityLabel="Scanning text" />}
           <TouchableOpacity
             onPress={togglePin}
             accessibilityRole="button"
@@ -368,7 +379,7 @@ export default function NoteEditorScreen() {
 
         <View className="px-5 pt-2 flex-1">
           {eventId ? (
-            <View className="flex-row items-center gap-1.5 self-start mb-2 px-3 h-8 rounded-full border border-ink-150">
+            <View accessible accessibilityLabel="Linked to a calendar event" className="flex-row items-center gap-1.5 self-start mb-2 px-3 h-8 rounded-full border border-ink-150">
               <Feather name="calendar" size={12} color={T.ink700} />
               <Text className="text-xs font-semibold text-ink-700">Linked to event</Text>
             </View>
@@ -381,6 +392,8 @@ export default function NoteEditorScreen() {
             onChangeText={setTitle}
             onFocus={() => { followEnd.current = false; }}
             multiline
+            // Grow with the text instead of scrolling inside the page (iOS).
+            scrollEnabled={false}
             maxLength={200}
             accessibilityLabel="Title"
           />
@@ -407,6 +420,7 @@ export default function NoteEditorScreen() {
                 <TouchableOpacity
                   key={t}
                   onPress={() => removeTag(t)}
+                  hitSlop={{ top: 6, bottom: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove label ${t}`}
                   className="flex-row items-center gap-1 h-8 pl-3 pr-2 rounded-lg bg-black/5"
@@ -449,9 +463,9 @@ export default function NoteEditorScreen() {
       <EditorBottomBar
         editedLabel={editedLabel(lastEdited)}
         paletteOpen={paletteOpen}
-        onAdd={() => setAddSheet(true)}
-        onTogglePalette={() => setPaletteOpen((v) => !v)}
-        onMore={() => setMoreSheet(true)}
+        onAdd={openAddSheet}
+        onTogglePalette={togglePalette}
+        onMore={openMoreSheet}
         background={background}
         bottomInset={kb > 0 ? 0 : insets.bottom}
       />
@@ -484,19 +498,23 @@ export default function NoteEditorScreen() {
         onClose={() => { if (!youtubeBusy) { setShowYoutubeInput(false); setYoutubeUrl(""); } }}
         contentStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 8 }}
       >
-          <Text className="text-base font-semibold text-black mb-1">YouTube Video Summary</Text>
-          <Text className="text-xs text-ink-400 mb-4">Paste a YouTube link to generate a timestamped transcript</Text>
+          <Text accessibilityRole="header" className="text-xl font-semibold text-black mb-1">Summarize a YouTube video</Text>
+          <Text className="text-sm text-ink-500 mb-4">Paste a YouTube link to generate a timestamped summary.</Text>
           {youtubeBusy ? (
             <View className="items-center py-8">
               <ActivityIndicator size="large" color={T.black} />
-              <Text className="text-sm text-ink-500 mt-3">Fetching transcript and thumbnail...</Text>
+              <Text className="text-sm text-ink-500 mt-3">Fetching transcript and thumbnail…</Text>
             </View>
           ) : (
             <>
               <TextInput
-                className="h-11 bg-ink-50 rounded-xl px-4 text-sm text-black mb-4"
-                placeholder="https://youtube.com/watch?v=..."
-                placeholderTextColor={T.ink300}
+                className="h-12 bg-ink-50 rounded-xl px-4 text-base text-black mb-4"
+                placeholder="https://youtube.com/watch?v=…"
+                placeholderTextColor={T.ink400}
+                keyboardType="url"
+                textContentType="URL"
+                clearButtonMode="while-editing"
+                accessibilityLabel="YouTube link"
                 value={youtubeUrl}
                 onChangeText={setYoutubeUrl}
                 autoCapitalize="none"
@@ -507,16 +525,19 @@ export default function NoteEditorScreen() {
               <View className="flex-row gap-2">
                 <TouchableOpacity
                   onPress={() => { setShowYoutubeInput(false); setYoutubeUrl(""); }}
-                  className="flex-1 h-11 border border-ink-200 rounded-xl items-center justify-center"
+                  accessibilityRole="button"
+                  className="flex-1 h-12 border border-ink-200 rounded-xl items-center justify-center"
                 >
-                  <Text className="text-sm font-medium text-black">Cancel</Text>
+                  <Text className="text-base font-medium text-black">Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={fetchYoutubeTranscript}
                   disabled={!youtubeUrl.trim()}
-                  className="flex-1 h-11 bg-black rounded-xl items-center justify-center"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !youtubeUrl.trim() }}
+                  className={`flex-1 h-12 bg-black rounded-xl items-center justify-center ${youtubeUrl.trim() ? "" : "opacity-40"}`}
                 >
-                  <Text className="text-sm font-medium text-white">Generate</Text>
+                  <Text className="text-base font-semibold text-white">Generate</Text>
                 </TouchableOpacity>
               </View>
             </>

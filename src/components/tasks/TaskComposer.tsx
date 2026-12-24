@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { View, TextInput, TouchableOpacity, ScrollView } from "react-native";
+import { View, TextInput, TouchableOpacity, ScrollView, Platform } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Feather from "@expo/vector-icons/Feather";
 import { Chip } from "@/components/ui/Chip";
+import { PickerModal } from "@/components/ui/PickerModal";
 import { useColors } from "@/theme/ThemeProvider";
 import { dayLabel } from "@/widgets/widget-data";
 import { dateKey } from "@/utils/recurrence";
@@ -67,6 +68,9 @@ export const TaskComposer = memo(function TaskComposer({
     clearTodoDraft();
   }, [title, due, onAdd]);
 
+  // A picked day means "due that day" (23:59).
+  const pickDay = useCallback((d: Date) => setDue(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59)), []);
+
   const now = new Date();
   const active = quickDueOf(due, now);
   const custom = due && !active ? dayLabel(dateKey(due), dateKey(now)) : null;
@@ -96,7 +100,8 @@ export const TaskComposer = memo(function TaskComposer({
           accessibilityRole="button"
           accessibilityLabel="Add task"
           accessibilityState={{ disabled: !canAdd }}
-          className={`w-10 h-10 rounded-full items-center justify-center ${canAdd ? "bg-accent" : "bg-ink-50"}`}
+          hitSlop={4}
+          className={`w-[40px] h-[40px] rounded-full items-center justify-center ${canAdd ? "bg-accent" : "bg-ink-50"}`}
         >
           <Feather name="arrow-up" size={18} color={canAdd ? C.onAccent : C.ink400} />
         </TouchableOpacity>
@@ -126,17 +131,27 @@ export const TaskComposer = memo(function TaskComposer({
         </ScrollView>
       ) : null}
 
-      {picking ? (
+      {/* Android: native dialog. iOS has no dialog mode, so use the inline picker in a modal. */}
+      {Platform.OS === "android" && picking ? (
         <DateTimePicker
           value={due ?? new Date()}
           mode="date"
           minimumDate={new Date()}
           onChange={(_, d) => {
             setPicking(false);
-            if (d) setDue(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59));
+            if (d) pickDay(d);
           }}
         />
       ) : null}
+      <PickerModal
+        visible={Platform.OS !== "android" && picking}
+        title="Due date"
+        mode="date"
+        value={due ?? new Date()}
+        minimumDate={new Date()}
+        onConfirm={pickDay}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 });

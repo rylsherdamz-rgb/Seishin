@@ -1,9 +1,10 @@
 import { memo, useState, useEffect, useCallback, useMemo } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Platform } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
+import { BACK_ICON } from "@/components/ui/PushedHeader";
 import { useTodoStore } from "@/stores/todo-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { uid } from "@/utils/id";
@@ -26,6 +27,8 @@ const TaskItem = memo(function TaskItem({ row, onToggle }: { row: TaskRow; onTog
       onPress={() => router.push({ pathname: "/task", params: { id: todo.id } })}
       activeOpacity={0.7}
       accessibilityRole="button"
+      accessibilityLabel={sub ? `${todo.title}, ${sub}` : todo.title}
+      accessibilityHint="Opens the task"
       className="flex-row items-center min-h-[56px] pr-4"
     >
       <TouchableOpacity
@@ -94,7 +97,7 @@ export default function TodoScreen() {
           onPress={() => setShowCompleted((v) => !v)}
           accessibilityRole={completed ? "button" : "header"}
           accessibilityState={completed ? { expanded: showCompleted } : undefined}
-          className="flex-row items-center gap-1 h-8"
+          className="flex-row items-center gap-1 h-[32px]"
         >
           <Text className={`text-xs font-bold tracking-widest ${item.section === "overdue" ? "text-danger" : "text-ink-500"}`}>
             {item.label.toUpperCase()} · {item.count}
@@ -102,7 +105,7 @@ export default function TodoScreen() {
           {completed ? <Feather name={showCompleted ? "chevron-up" : "chevron-down"} size={14} color={C.ink500} /> : null}
         </TouchableOpacity>
         {completed ? (
-          <TouchableOpacity onPress={() => setShowClearConfirm(true)} accessibilityRole="button" hitSlop={8} className="h-8 justify-center">
+          <TouchableOpacity onPress={() => setShowClearConfirm(true)} accessibilityRole="button" hitSlop={8} className="h-[32px] justify-center">
             <Text className="text-xs font-semibold text-ink-500">Clear</Text>
           </TouchableOpacity>
         ) : null}
@@ -114,10 +117,10 @@ export default function TodoScreen() {
     <View className="flex-1 bg-white">
       <Stack.Screen options={{ headerShown: false }} />
       <View className="flex-row items-center h-14 px-1">
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-12 h-12 items-center justify-center">
-          <Feather name="arrow-left" size={22} color={C.ink800} />
+        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-[48px] h-[48px] items-center justify-center">
+          <Feather name={BACK_ICON} size={22} color={C.ink800} />
         </TouchableOpacity>
-        <Text className="flex-1 text-lg font-bold text-black">Tasks</Text>
+        <Text className="flex-1 text-lg font-bold text-black" accessibilityRole="header">Tasks</Text>
         <Text className="text-sm text-ink-500 pr-4">{openCount} open</Text>
       </View>
 
@@ -133,7 +136,7 @@ export default function TodoScreen() {
           extraData={showCompleted}
           contentContainerStyle={{ paddingBottom: insets.bottom + keyboardPadding + 24 }}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         />
       ) : (
         <EmptyState icon="check-square" title="No tasks yet" subtitle="Type above to add your first task" />

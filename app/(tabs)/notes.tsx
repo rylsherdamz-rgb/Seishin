@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useDeferredValue } from "react";
+import { memo, useState, useEffect, useCallback, useMemo, useDeferredValue } from "react";
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,27 +28,34 @@ function readLayout(): "grid" | "list" {
   }
 }
 
-/** Material 3 filter chip: outlined when off, tonal with a check when on. */
-function FilterChip({ label, icon, selected, onPress }: {
+/**
+ * Material 3 filter chip: outlined when off, tonal with a check when on.
+ * Memoized with a value-based callback so picking a label re-renders only the
+ * two chips whose selection changed. 36pt tall; hitSlop brings it to 44pt.
+ */
+const FilterChip = memo(function FilterChip({ label, tag, icon, selected, onSelect }: {
   label: string;
+  tag: string | null;
   icon: React.ComponentProps<typeof Feather>["name"];
   selected: boolean;
-  onPress: () => void;
+  onSelect: (tag: string | null) => void;
 }) {
   const T = useColors();
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => onSelect(tag)}
       activeOpacity={0.7}
+      hitSlop={{ top: 4, bottom: 4 }}
       accessibilityRole="button"
+      accessibilityLabel={tag ? `Label ${label}` : "All notes"}
       accessibilityState={{ selected }}
       className={`flex-row items-center gap-1.5 h-9 px-3.5 rounded-lg border ${selected ? "bg-accent/15 border-transparent" : "border-ink-150"}`}
     >
       <Feather name={selected ? "check" : icon} size={14} color={selected ? T.black : T.ink600} />
-      <Text className={`text-[13px] font-semibold ${selected ? "text-black" : "text-ink-700"}`}>{label}</Text>
+      <Text className={`text-[13px] font-semibold ${selected ? "text-black" : "text-ink-700"}`} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   );
-}
+});
 
 export default function NotesScreen() {
   const insets = useSafeAreaInsets();
@@ -101,6 +108,19 @@ export default function NotesScreen() {
   // shortcut (camera / photo / file / YouTube), each launching the editor with
   // the matching action.
   const onAddPress = useCallback(() => setShowNewNoteSheet(true), []);
+  const closeNewNoteSheet = useCallback(() => setShowNewNoteSheet(false), []);
+  const closeActions = useCallback(() => setActionNote(null), []);
+  // Tapping the selected label again clears the filter.
+  const selectTag = useCallback((t: string | null) => setActiveTag((cur) => (t === null || cur === t ? null : t)), []);
+
+  const newNoteOptions = useMemo(() => [
+    { icon: "zap" as const, label: "Smart capture (assignment, notice…)", onPress: () => router.push("/capture") },
+    { icon: "file-text" as const, label: "Text note", onPress: () => openNote() },
+    { icon: "camera" as const, label: "Take photo", onPress: () => router.push({ pathname: "/note", params: { action: "camera" } }) },
+    { icon: "image" as const, label: "Choose photo", onPress: () => router.push({ pathname: "/note", params: { action: "photo" } }) },
+    { icon: "paperclip" as const, label: "Attach file", onPress: () => router.push({ pathname: "/note", params: { action: "file" } }) },
+    { icon: "youtube" as const, label: "Summarize a YouTube video", onPress: () => router.push({ pathname: "/note", params: { action: "youtube" } }) },
+  ], [openNote]);
 
   const hasNotes = pinned.length + others.length > 0;
 
@@ -117,7 +137,7 @@ export default function NotesScreen() {
   const compact = layout === "grid";
   const renderNoteItem = useCallback(({ item }: { item: NoteRow }) =>
     item.kind === "header" ? (
-      <Text className="text-[11px] font-bold text-ink-600 tracking-widest px-3 pt-4 pb-1.5">{item.label}</Text>
+      <Text accessibilityRole="header" className="text-[11px] font-bold text-ink-600 tracking-widest px-2 pt-4 pb-2">{item.label}</Text>
     ) : (
       <NoteCard note={item.note} compact={compact} onOpen={openNote} onLongPress={setActionNote} />
     ), [compact, openNote]);
@@ -135,9 +155,9 @@ export default function NotesScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="px-4 gap-2 items-center"
           >
-            <FilterChip label="All" icon="file-text" selected={!activeTag} onPress={() => setActiveTag(null)} />
+            <FilterChip label="All" tag={null} icon="file-text" selected={!activeTag} onSelect={selectTag} />
             {allTags.map((t) => (
-              <FilterChip key={t} label={t} icon="tag" selected={activeTag === t} onPress={() => setActiveTag(activeTag === t ? null : t)} />
+              <FilterChip key={t} label={t} tag={t} icon="tag" selected={activeTag === t} onSelect={selectTag} />
             ))}
           </ScrollView>
         ) : null}
@@ -167,21 +187,14 @@ export default function NotesScreen() {
       )}
 
       <Fab label="New note" icon="edit-3" onPress={onAddPress} />
-      {actionNote && <NoteActionsSheet note={actionNote} onClose={() => setActionNote(null)} />}
+      {actionNote && <NoteActionsSheet note={actionNote} onClose={closeActions} />}
 
       <SheetModal
         visible={showNewNoteSheet}
-        onClose={() => setShowNewNoteSheet(false)}
+        onClose={closeNewNoteSheet}
         title="New note"
         message="Start writing, or begin with a photo, file or video"
-        options={[
-          { icon: "zap", label: "Smart capture (assignment, notice…)", onPress: () => router.push("/capture") },
-          { icon: "file-text", label: "Text note", onPress: () => openNote() },
-          { icon: "camera", label: "Take photo", onPress: () => router.push({ pathname: "/note", params: { action: "camera" } }) },
-          { icon: "image", label: "Choose photo", onPress: () => router.push({ pathname: "/note", params: { action: "photo" } }) },
-          { icon: "paperclip", label: "Attach file", onPress: () => router.push({ pathname: "/note", params: { action: "file" } }) },
-          { icon: "youtube", label: "Summarize a YouTube video", onPress: () => router.push({ pathname: "/note", params: { action: "youtube" } }) },
-        ]}
+        options={newNoteOptions}
       />
     </View>
   );

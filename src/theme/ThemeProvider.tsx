@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { View, useColorScheme } from "react-native";
+import { useEffect, useMemo } from "react";
+import { Appearance, View, useColorScheme } from "react-native";
 import { vars } from "nativewind";
 import { useThemeStore } from "@/stores/theme-store";
 import { ACCENTS, THEMES, buildPalette, paletteToVars, type Palette, type ThemeDef, type ThemeId, type AccentId } from "./themes";
@@ -46,7 +46,13 @@ export function useColors(): Palette {
  * the selected theme without per-component changes.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
+  const mode = useThemeStore((s) => s.mode);
+  // Native views (date pickers, sheets, keyboard, alerts) follow the OS
+  // appearance; pin it to the chosen theme, or hand it back for "System".
+  useEffect(() => {
+    Appearance.setColorScheme(mode === "system" ? "unspecified" : dark ? "dark" : "light");
+  }, [mode, dark]);
   const fs = TEXT_SCALE[useThemeStore((s) => s.textSize)];
   const d = DENSITY_SCALE[useThemeStore((s) => s.density)];
   // --fs / --d scale the type ramp and padding/gap (tailwind.config.js).

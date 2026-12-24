@@ -19,7 +19,7 @@ export function StatusLine({ lastSync, lastError, busy, onSync }: { lastSync: st
       <Text className={`flex-1 text-[13px] font-medium ${lastError ? "text-danger" : "text-ink-600"}`} numberOfLines={2}>
         {lastError ?? `Synced ${ago(lastSync)}`}
       </Text>
-      <TouchableOpacity onPress={onSync} disabled={busy} accessibilityRole="button" className="h-10 px-4 rounded-full bg-ink-50 flex-row items-center gap-2">
+      <TouchableOpacity onPress={onSync} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} hitSlop={4} className="h-[40px] px-4 rounded-full bg-ink-50 flex-row items-center gap-2">
         {busy ? <ActivityIndicator size="small" color={C.black} /> : <Feather name="refresh-cw" size={14} color={C.black} />}
         <Text className="text-[13px] font-semibold text-black">Sync now</Text>
       </TouchableOpacity>
@@ -37,7 +37,7 @@ const LEVELS: { value: ReminderLevel; label: string }[] = [
 export function Segmented<T extends string | number>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <View className="mt-4">
-      <Text className="text-xs font-bold tracking-wide text-ink-500 mb-2">{label.toUpperCase()}</Text>
+      <Text className="text-xs font-bold tracking-wide text-ink-500 mb-2" accessibilityRole="header">{label.toUpperCase()}</Text>
       <View className="flex-row bg-ink-50 rounded-2xl p-1">
         {options.map((o) => {
           const on = value === o.value;
@@ -47,9 +47,9 @@ export function Segmented<T extends string | number>({ label, options, value, on
               onPress={() => onChange(o.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              className={`flex-1 h-10 rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
+              className={`flex-1 h-[40px] px-1 rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
             >
-              <Text className={`text-[13px] font-semibold ${on ? "text-black" : "text-ink-500"}`}>{o.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} className={`text-[13px] font-semibold ${on ? "text-black" : "text-ink-500"}`}>{o.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -61,7 +61,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
 export function ReminderChips({ value, onChange, label = "Remind me about imported deadlines" }: { value: ReminderLevel; onChange: (v: ReminderLevel) => void; label?: string }) {
   return (
     <View className="mt-4">
-      <Text className="text-xs font-bold tracking-wide text-ink-500 mb-2">{label.toUpperCase()}</Text>
+      <Text className="text-xs font-bold tracking-wide text-ink-500 mb-2" accessibilityRole="header">{label.toUpperCase()}</Text>
       <View className="flex-row bg-ink-50 rounded-2xl p-1">
         {LEVELS.map((l) => {
           const on = value === l.value;
@@ -71,7 +71,7 @@ export function ReminderChips({ value, onChange, label = "Remind me about import
               onPress={() => onChange(l.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              className={`flex-1 h-10 rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
+              className={`flex-1 h-[40px] px-1 rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
             >
               <Text className={`text-[13px] font-semibold ${on ? "text-black" : "text-ink-500"}`}>{l.label}</Text>
             </TouchableOpacity>
@@ -95,7 +95,7 @@ export function Field({ label, value, onChange, placeholder, secret }: { label: 
         secureTextEntry={secret}
         autoCapitalize="none"
         autoCorrect={false}
-        className="h-12 rounded-xl bg-ink-50 px-4 text-sm text-black"
+        className="h-[48px] rounded-xl bg-ink-50 px-4 text-sm text-black"
         accessibilityLabel={label}
       />
     </View>
@@ -119,7 +119,7 @@ export function PrimaryButton({ label, onPress, busy, disabled, icon = "link" }:
   const C = useColors();
   const off = disabled || busy;
   return (
-    <TouchableOpacity onPress={onPress} disabled={off} accessibilityRole="button" className={`mt-4 h-12 rounded-xl flex-row items-center justify-center gap-2 ${off ? "bg-ink-100" : "bg-accent"}`}>
+    <TouchableOpacity onPress={onPress} disabled={off} accessibilityRole="button" className={`mt-4 h-[48px] rounded-xl flex-row items-center justify-center gap-2 ${off ? "bg-ink-100" : "bg-accent"}`}>
       {busy ? <ActivityIndicator color={C.onAccent} /> : <Feather name={icon} size={16} color={off ? C.ink400 : C.onAccent} />}
       <Text className={`text-[15px] font-bold ${off ? "text-ink-400" : "text-accent-on"}`}>{label}</Text>
     </TouchableOpacity>
@@ -128,7 +128,7 @@ export function PrimaryButton({ label, onPress, busy, disabled, icon = "link" }:
 
 export function DangerLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <TouchableOpacity onPress={onPress} accessibilityRole="button" className="mt-3 h-11 justify-center self-start">
+    <TouchableOpacity onPress={onPress} accessibilityRole="button" className="mt-3 h-[44px] px-1 justify-center self-start">
       <Text className="text-sm font-semibold text-danger">{label}</Text>
     </TouchableOpacity>
   );

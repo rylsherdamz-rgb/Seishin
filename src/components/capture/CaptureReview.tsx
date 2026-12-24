@@ -56,7 +56,7 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
                 onPress={() => onChange({ kind: k })}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                className={`flex-row items-center gap-1.5 h-10 px-3.5 rounded-lg border ${on ? "bg-accent/15 border-transparent" : "border-ink-150"}`}
+                className={`flex-row items-center gap-1.5 h-[40px] px-3.5 rounded-lg border ${on ? "bg-accent/15 border-transparent" : "border-ink-150"}`}
               >
                 <Feather name={on ? "check" : KIND_ICONS[k]} size={14} color={on ? C.black : C.ink600} />
                 <Text className={`text-[13px] font-semibold ${on ? "text-black" : "text-ink-700"}`}>{KIND_LABELS[k]}</Text>
@@ -73,7 +73,7 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
           placeholder="What is it called?"
           placeholderTextColor={C.ink400}
           maxLength={120}
-          className="h-12 rounded-xl bg-ink-50 px-4 text-[15px] font-semibold text-black"
+          className="h-[48px] rounded-xl bg-ink-50 px-4 text-[15px] font-semibold text-black"
           accessibilityLabel="Title"
         />
         <TextInput
@@ -82,7 +82,7 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
           placeholder="Subject or course (optional)"
           placeholderTextColor={C.ink400}
           maxLength={40}
-          className="h-11 rounded-xl bg-ink-50 px-4 mt-2 text-sm text-black"
+          className="h-[44px] rounded-xl bg-ink-50 px-4 mt-2 text-sm text-black"
           accessibilityLabel="Subject"
         />
       </Section>
@@ -90,24 +90,24 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
       <Section title={v.kind === "event" ? "When" : "Due"} highlight={!v.due && v.kind !== "reading" && v.kind !== "other"}>
         {v.due ? (
           <View className="flex-row gap-2">
-            <TouchableOpacity onPress={onPickDate} accessibilityRole="button" className="flex-1 h-12 rounded-xl bg-ink-50 px-4 flex-row items-center gap-2">
+            <TouchableOpacity onPress={onPickDate} accessibilityRole="button" accessibilityLabel="Change date" className="flex-1 h-[48px] rounded-xl bg-ink-50 px-4 flex-row items-center gap-2">
               <Feather name="calendar" size={15} color={C.ink600} />
-              <Text className="text-[15px] font-semibold text-black">
+              <Text className="shrink text-[15px] font-semibold text-black" numberOfLines={1}>
                 {v.due.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onPickTime} accessibilityRole="button" className="h-12 rounded-xl bg-ink-50 px-4 flex-row items-center gap-2">
+            <TouchableOpacity onPress={onPickTime} accessibilityRole="button" accessibilityLabel="Change time" className="h-[48px] rounded-xl bg-ink-50 px-4 flex-row items-center gap-2">
               <Feather name="clock" size={15} color={C.ink600} />
-              <Text className="text-[15px] font-semibold text-black">
+              <Text className="text-[15px] font-semibold text-black" numberOfLines={1}>
                 {v.dueHasTime ? formatClock(v.due) : "End of day"}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => onChange({ due: null })} accessibilityRole="button" accessibilityLabel="Remove due date" className="w-12 h-12 items-center justify-center">
+            <TouchableOpacity onPress={() => onChange({ due: null })} accessibilityRole="button" accessibilityLabel="Remove due date" className="w-[48px] h-[48px] items-center justify-center">
               <Feather name="x" size={18} color={C.ink500} />
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity onPress={onPickDate} accessibilityRole="button" className="h-12 rounded-xl border border-dashed border-ink-300 px-4 flex-row items-center gap-2">
+          <TouchableOpacity onPress={onPickDate} accessibilityRole="button" className="h-[48px] rounded-xl border border-dashed border-ink-300 px-4 flex-row items-center gap-2">
             <Feather name="alert-circle" size={15} color={C.ink600} />
             <Text className="text-sm font-semibold text-ink-700">No date found — tap to set one</Text>
           </TouchableOpacity>
@@ -125,19 +125,19 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove item ${i + 1}`}
-                className="w-8 h-8 items-center justify-center"
+                className="w-[32px] h-[32px] items-center justify-center"
               >
                 <Feather name="x" size={16} color={C.ink500} />
               </TouchableOpacity>
             </View>
           ))}
-          <View className="flex-row items-center gap-2 mt-2 h-11 rounded-xl bg-ink-50 px-3">
+          <View className="flex-row items-center gap-2 mt-2 h-[44px] rounded-xl bg-ink-50 px-3">
             <Feather name="plus" size={16} color={C.ink600} />
             <TextInput
               value={newItem}
               onChangeText={setNewItem}
               onSubmitEditing={addItem}
-              blurOnSubmit={false}
+              submitBehavior="submit"
               returnKeyType="done"
               placeholder={v.items.length ? "Add another item" : "Add a question or part to do"}
               placeholderTextColor={C.ink400}
@@ -177,7 +177,7 @@ export const CaptureReview = memo(function CaptureReview({ value: v, onChange, u
 function Section({ title, highlight, children }: { title: string; highlight?: boolean; children: React.ReactNode }) {
   return (
     <View>
-      <Text className={`text-xs font-bold tracking-wide mb-2 ${highlight ? "text-accent" : "text-ink-500"}`}>{title.toUpperCase()}</Text>
+      <Text accessibilityRole="header" className={`text-xs font-bold tracking-wide mb-2 ${highlight ? "text-accent" : "text-ink-500"}`}>{title.toUpperCase()}</Text>
       {children}
     </View>
   );

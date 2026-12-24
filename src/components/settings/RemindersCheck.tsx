@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, Alert, AppState, Linking, Platform } from "react-native";
+import { Alert, AppState, Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import Feather from "@expo/vector-icons/Feather";
-import { useColors } from "@/theme/ThemeProvider";
+import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 import { ensureEventChannels, ensureNotificationPermission, NativeAlarm, REMINDER_CHANNEL, type AlarmAccess } from "@/services/notify-core";
-
-type IconName = React.ComponentProps<typeof Feather>["name"];
 
 /**
  * "Why didn't my reminder ring?" — a test notification plus shortcuts to the
  * system switches that silence reminders (permission, battery saver).
  */
 export function RemindersCheck() {
-  const C = useColors();
   const [sent, setSent] = useState(false);
   const access = useAlarmAccess();
 
@@ -40,30 +36,26 @@ export function RemindersCheck() {
     Linking.sendIntent("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS").catch(() => Linking.openSettings());
   };
 
+  const android = Platform.OS === "android";
   return (
-    <View className="rounded-[20px] bg-ink-50 overflow-hidden mb-4">
+    <SettingsGroup>
       {access && !access.exact ? (
-        <>
-          <Row C={C} icon="alert-circle" label="Allow alarms & reminders" sub="Off: alarms can ring minutes late. Turn on “Alarms & reminders” for Seishin" onPress={() => NativeAlarm?.openAlarmAccess?.("exact")} />
-          <View className="h-px bg-ink-75 mx-4" />
-        </>
+        <SettingsRow icon="alert-circle" label="Allow alarms & reminders" sub="Off: alarms can ring minutes late. Turn on “Alarms & reminders” for Seishin" warn onPress={() => NativeAlarm?.openAlarmAccess?.("exact")} />
       ) : null}
       {access && !access.fullScreen ? (
-        <>
-          <Row C={C} icon="alert-circle" label="Allow full-screen alarms" sub="Off: alarms only show as a notification on the lock screen" onPress={() => NativeAlarm?.openAlarmAccess?.("fullScreen")} />
-          <View className="h-px bg-ink-75 mx-4" />
-        </>
+        <SettingsRow icon="alert-circle" label="Allow full-screen alarms" sub="Off: alarms only show as a notification on the lock screen" warn onPress={() => NativeAlarm?.openAlarmAccess?.("fullScreen")} />
       ) : null}
-      <Row C={C} icon="bell" label="Send a test reminder" sub={sent ? "Arrives in 5 seconds — lock the phone to see it" : "Check that reminders show on this phone"} onPress={test} />
-      <View className="h-px bg-ink-75 mx-4" />
-      <Row C={C} icon="settings" label="Notification settings" sub="Allow notifications, sound and pop-up" onPress={() => Linking.openSettings()} />
-      {Platform.OS === "android" ? (
-        <>
-          <View className="h-px bg-ink-75 mx-4" />
-          <Row C={C} icon="battery" label="Battery optimization" sub="Set Seishin to “Unrestricted” so reminders and sync run on time" onPress={battery} />
-        </>
+      <SettingsRow icon="bell" label="Send a test reminder" sub={sent ? "Arrives in 5 seconds — lock your screen to see it" : "Check that reminders show on this device"} onPress={test} />
+      <SettingsRow
+        icon="settings"
+        label="Notification settings"
+        sub={android ? "Allow notifications, sound and pop-up" : "Allow notifications, sounds and banners"}
+        onPress={() => Linking.openSettings()}
+      />
+      {android ? (
+        <SettingsRow icon="battery" label="Battery optimization" sub="Set Seishin to “Unrestricted” so reminders and sync run on time" onPress={battery} />
       ) : null}
-    </View>
+    </SettingsGroup>
   );
 }
 
@@ -78,19 +70,4 @@ function useAlarmAccess(): AlarmAccess | null {
     return () => sub.remove();
   }, []);
   return access;
-}
-
-function Row({ C, icon, label, sub, onPress }: { C: ReturnType<typeof useColors>; icon: IconName; label: string; sub: string; onPress: () => void }) {
-  return (
-    <TouchableOpacity onPress={onPress} accessibilityRole="button" className="flex-row items-center gap-3 min-h-[60px] px-4">
-      <View className="w-9 h-9 bg-white rounded-xl items-center justify-center">
-        <Feather name={icon} size={16} color={C.black} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-[15px] font-semibold text-black">{label}</Text>
-        <Text className="text-xs mt-0.5 text-ink-500">{sub}</Text>
-      </View>
-      <Feather name="chevron-right" size={16} color={C.ink300} />
-    </TouchableOpacity>
-  );
 }

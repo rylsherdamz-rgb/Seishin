@@ -6,6 +6,7 @@ import { launchCameraAsync, launchImageLibraryAsync } from "expo-image-picker";
 import { getDocumentAsync } from "expo-document-picker";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Feather from "@expo/vector-icons/Feather";
+import { BACK_ICON } from "@/components/ui/PushedHeader";
 import { recognizeText } from "@/services/ocr";
 import { analyzeCapture, type CaptureAnalysis } from "@/services/capture-analyzer";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
@@ -143,23 +144,27 @@ export default function CaptureScreen() {
     <View className="flex-1 bg-white">
       <Stack.Screen options={{ headerShown: false }} />
       <View className="flex-row items-center h-14 px-1">
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-12 h-12 items-center justify-center">
-          <Feather name="arrow-left" size={22} color={C.ink800} />
+        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-[48px] h-[48px] items-center justify-center">
+          <Feather name={BACK_ICON} size={22} color={C.ink800} />
         </TouchableOpacity>
         <Text className="text-lg font-bold text-black">Smart capture</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+      >
         {phase === "pick" && (
           <>
-            <Text className="text-[22px] font-bold text-black">Dump your photos here</Text>
+            <Text className="text-[22px] leading-7 font-bold text-black" accessibilityRole="header">Dump your photos here</Text>
             <Text className="text-sm text-ink-600 mt-1 leading-5">
               Assignments, worksheets, exam notices, posters — Seishin reads them, finds what's due and what to answer, and keeps reminding you.
             </Text>
             <View className="flex-row gap-2.5 mt-5">
               <Source icon="camera" label="Camera" onPress={fromCamera} />
               <Source icon="image" label="Photos" onPress={fromGallery} />
-              <Source icon="hard-drive" label="Drive & files" onPress={fromFiles} />
+              <Source icon={Platform.OS === "ios" ? "folder" : "hard-drive"} label={Platform.OS === "ios" ? "Files" : "Drive & files"} onPress={fromFiles} />
             </View>
           </>
         )}
@@ -185,7 +190,7 @@ export default function CaptureScreen() {
         {phase === "reading" && (
           <View className="items-center py-14">
             <ActivityIndicator size="large" color={C.accent} />
-            <Text className="text-sm font-semibold text-ink-700 mt-4">{progress}</Text>
+            <Text className="text-sm font-semibold text-ink-700 mt-4" accessibilityLiveRegion="polite">{progress}</Text>
           </View>
         )}
 
@@ -218,6 +223,7 @@ export default function CaptureScreen() {
               onPress={analyze}
               disabled={files.length === 0}
               accessibilityRole="button"
+              accessibilityState={{ disabled: files.length === 0 }}
               className={`h-14 rounded-2xl items-center justify-center flex-row gap-2 ${files.length ? "bg-accent" : "bg-ink-100"}`}
             >
               <Feather name="zap" size={18} color={files.length ? C.onAccent : C.ink400} />
@@ -258,9 +264,9 @@ export default function CaptureScreen() {
 function Source({ icon, label, onPress }: { icon: React.ComponentProps<typeof Feather>["name"]; label: string; onPress: () => void }) {
   const C = useColors();
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityRole="button" className="flex-1 h-24 rounded-2xl bg-ink-50 items-center justify-center gap-2">
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={`Add from ${label}`} className="flex-1 h-24 rounded-2xl bg-ink-50 items-center justify-center gap-2">
       <Feather name={icon} size={24} color={C.black} />
-      <Text className="text-[13px] font-semibold text-black">{label}</Text>
+      <Text className="text-[13px] font-semibold text-black" numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
   );
 }

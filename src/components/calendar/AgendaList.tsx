@@ -1,5 +1,5 @@
 import { memo, useCallback } from "react";
-import { View, Text, TouchableOpacity, FlatList, RefreshControl } from "react-native";
+import { View, Text, TouchableOpacity, FlatList, RefreshControl, Platform } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import Feather from "@expo/vector-icons/Feather";
 import { useColors } from "@/theme/ThemeProvider";
@@ -29,7 +29,14 @@ export function AgendaList({ rows, today, emptyTitle, emptySubtitle, onOpen, onT
   const renderItem = useCallback(
     ({ item, index }: { item: AgendaRow; index: number }) => {
       const content = "kind" in item ? (
-        <TouchableOpacity onPress={() => onShowDay(item.date)} activeOpacity={0.7} accessibilityRole="header" className="flex-row items-center gap-2 pt-5 pb-2">
+        <TouchableOpacity
+          onPress={() => onShowDay(item.date)}
+          activeOpacity={0.7}
+          accessibilityRole="header"
+          accessibilityLabel={item.label}
+          accessibilityHint="Opens this day"
+          className="flex-row items-center gap-2 pt-5 pb-2 min-h-[44px]"
+        >
           <Text className={`text-xs font-bold tracking-wider uppercase ${item.date === today ? "text-accent" : "text-ink-400"}`}>
             {item.label}
           </Text>
@@ -53,7 +60,8 @@ export function AgendaList({ rows, today, emptyTitle, emptySubtitle, onOpen, onT
       keyExtractor={(r) => ("kind" in r ? `h-${r.date}` : r.id)}
       contentContainerClassName="px-4 pb-32"
       showsVerticalScrollIndicator={false}
-      removeClippedSubviews
+      // Clipping detached rows helps on Android but can blank rows on iOS.
+      removeClippedSubviews={Platform.OS === "android"}
       maxToRenderPerBatch={12}
       windowSize={10}
       renderItem={renderItem}
@@ -83,9 +91,10 @@ const AgendaCard = memo(function AgendaCard({ item, past, onOpen, onToggleTodo }
       >
         <TouchableOpacity
           onPress={() => item.todoId && onToggleTodo(item.todoId)}
-          hitSlop={10}
+          hitSlop={11}
           className={`w-[22px] h-[22px] rounded-full border-2 items-center justify-center ${item.completed ? "bg-accent border-accent" : "border-ink-300"}`}
           accessibilityRole="checkbox"
+          accessibilityLabel={item.title}
           accessibilityState={{ checked: !!item.completed }}
         >
           {item.completed && <Feather name="check" size={13} color={C.onAccent} />}

@@ -1,4 +1,6 @@
+import { memo } from "react";
 import { TouchableOpacity, Text, View, ActivityIndicator } from "react-native";
+import { hitSlopFor } from "./touch";
 import { useColors } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/themes";
 
@@ -15,6 +17,8 @@ interface ButtonProps {
   fullWidth?: boolean;
   icon?: React.ReactNode;
   className?: string;
+  /** Screen-reader label; defaults to `title`. Set it for icon-only buttons. */
+  accessibilityLabel?: string;
 }
 
 const variantStyles: Record<Variant, string> = {
@@ -37,6 +41,14 @@ const sizeStyles: Record<Size, string> = {
   lg: "h-14 px-7 rounded-2xl",
 };
 
+// Visual heights (NativeWind rem = 14px): sm 31.5pt, md 42pt, lg 49pt.
+// hitSlop tops the small ones up to a 44pt touch target.
+const sizeSlop: Record<Size, ReturnType<typeof hitSlopFor>> = {
+  sm: hitSlopFor(31.5, 1000),
+  md: hitSlopFor(42, 1000),
+  lg: undefined,
+};
+
 const textSizeStyles: Record<Size, string> = {
   sm: "text-sm",
   md: "text-base",
@@ -50,7 +62,7 @@ const spinnerColor: Record<Variant, keyof Palette> = {
   destructive: "white",
 };
 
-export function Button({
+export const Button = memo(function Button({
   title,
   onPress,
   variant = "primary",
@@ -60,6 +72,7 @@ export function Button({
   fullWidth = true,
   icon,
   className = "",
+  accessibilityLabel,
 }: ButtonProps) {
   const T = useColors();
   const isDisabled = disabled || loading;
@@ -67,7 +80,11 @@ export function Button({
     <TouchableOpacity
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.85}
+      activeOpacity={0.7}
+      hitSlop={sizeSlop[size]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? (title || undefined)}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       className={`items-center justify-center flex-row ${sizeStyles[size]} ${
         variantStyles[variant]
       } ${fullWidth ? "w-full" : "self-start"} ${isDisabled ? "opacity-40" : ""} ${className}`}
@@ -79,6 +96,7 @@ export function Button({
           {icon}
           {title ? (
             <Text
+              maxFontSizeMultiplier={1.4}
               className={`font-semibold ${textSizeStyles[size]} ${textStyles[variant]}`}
             >
               {title}
@@ -88,4 +106,4 @@ export function Button({
       )}
     </TouchableOpacity>
   );
-}
+});

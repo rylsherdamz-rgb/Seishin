@@ -36,7 +36,9 @@ export function Card({
   return (
     <Wrapper
       onPress={onPress}
-      {...(onPress ? { activeOpacity: 0.7 } : {})}
+      {...(onPress
+        ? { activeOpacity: 0.7, accessibilityRole: "button" as const }
+        : {})}
       className={`p-4 ${variantStyles[variant]} ${className}`}
     >
       {title && (

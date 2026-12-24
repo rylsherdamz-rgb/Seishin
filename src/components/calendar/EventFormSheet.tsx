@@ -72,10 +72,11 @@ export function EventFormSheet({ prefill, onClose }: EventFormSheetProps) {
             >
               <Feather name="x" size={18} color={C.ink600} />
             </TouchableOpacity>
-            <Text className="text-base font-bold text-black">{f.editingId ? COPY.form.editTitle : COPY.form.newTitle}</Text>
+            <Text className="text-base font-bold text-black" accessibilityRole="header">{f.editingId ? COPY.form.editTitle : COPY.form.newTitle}</Text>
             <TouchableOpacity
               onPress={submit}
               disabled={!canSave}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canSave }}
               className={`px-4 h-10 rounded-full items-center justify-center ${canSave ? "bg-accent" : "bg-ink-100"}`}
@@ -86,6 +87,9 @@ export function EventFormSheet({ prefill, onClose }: EventFormSheetProps) {
 
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            // iOS: keep the focused field (notes) above the keyboard; Android pads below.
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 72 + androidPad }}
           >
@@ -146,6 +150,7 @@ export function EventFormSheet({ prefill, onClose }: EventFormSheetProps) {
               activeOpacity={0.7}
               className="flex-row items-center justify-between"
               accessibilityRole="button"
+              accessibilityLabel={COPY.form.notes}
               accessibilityState={{ expanded: notesOpen }}
             >
               <FieldLabel>{COPY.form.notes}</FieldLabel>
@@ -168,6 +173,8 @@ export function EventFormSheet({ prefill, onClose }: EventFormSheetProps) {
               onPress={submit}
               disabled={!canSave}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
               className={`h-14 rounded-2xl items-center justify-center mt-6 ${canSave ? "bg-accent shadow-raised" : "bg-ink-100"}`}
             >
               <Text className={`text-base font-bold ${canSave ? "text-accent-on" : "text-ink-300"}`}>

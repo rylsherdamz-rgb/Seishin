@@ -122,9 +122,19 @@ export function AlarmOverlay() {
   const timeRange = endLabel && endLabel !== "--:--" ? `${startLabel} – ${endLabel}` : startLabel;
 
   return (
-    <Modal visible={!!alarm} animationType="fade" transparent={false} statusBarTranslucent>
+    <Modal
+      visible={!!alarm}
+      animationType="fade"
+      transparent={false}
+      // iOS: full-screen presentation (not a dismissible page sheet).
+      presentationStyle="fullScreen"
+      // Android-only (ignored on iOS): draw under the status bar.
+      statusBarTranslucent
+      // The alarm must be answered with Snooze / Dismiss, not the back button.
+      onRequestClose={() => {}}
+    >
       <StatusBar barStyle="light-content" backgroundColor="#0A0A0F" />
-      <View className="flex-1 bg-[#0A0A0F]" style={{ paddingTop: insets.top }}>
+      <View className="flex-1 bg-[#0A0A0F]" style={{ paddingTop: insets.top }} accessibilityViewIsModal>
         {/* Ambient background glow layers (monochrome per design system) */}
         <View className="absolute inset-0" pointerEvents="none">
           <View className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-white/[0.05]" />
@@ -165,7 +175,7 @@ export function AlarmOverlay() {
 
             {/* Event title as the hero */}
             <Animated.View entering={FadeInDown.delay(120).duration(550)} className="items-center px-2">
-              <Text className="text-white text-3xl font-bold text-center leading-tight" numberOfLines={3}>
+              <Text className="text-white text-3xl font-bold text-center leading-tight" numberOfLines={3} accessibilityRole="header">
                 {alarm?.title}
               </Text>
             </Animated.View>
@@ -216,6 +226,8 @@ export function AlarmOverlay() {
                     snoozeAlarm();
                     dismiss();
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Snooze alarm"
                   className="h-16 rounded-2xl bg-white/[0.07] border border-white/15 items-center justify-center flex-row gap-2.5"
                   activeOpacity={0.85}
                 >
@@ -228,6 +240,8 @@ export function AlarmOverlay() {
                   onPressIn={() => (dismissSpring.value = 0.94)}
                   onPressOut={() => (dismissSpring.value = 1)}
                   onPress={() => { stopAlarmRinging(); dismiss(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss alarm"
                   className="h-16 rounded-2xl bg-white items-center justify-center flex-row gap-2.5"
                   activeOpacity={0.9}
                 >

@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useThemeStore } from "@/stores/theme-store";
@@ -20,7 +21,7 @@ export function AppearancePicker() {
         {[0, 3].map((start) => (
           <View key={start} className="flex-row" style={{ gap: 8 }}>
             {options.slice(start, start + 3).map((m) => (
-              <ThemeSwatch key={m} mode={m} active={mode === m} onPress={() => setMode(m)} />
+              <ThemeSwatch key={m} mode={m} active={mode === m} onSelect={setMode} />
             ))}
           </View>
         ))}
@@ -38,14 +39,16 @@ export function AppearancePicker() {
               onPress={() => setAccent(id)}
               activeOpacity={0.7}
               className="items-center gap-1.5"
+              accessibilityRole="radio"
               accessibilityLabel={`${a.name} accent`}
               accessibilityState={{ selected: active }}
             >
               <View
-                className={`w-11 h-11 rounded-full items-center justify-center ${active ? "border-2 border-black" : "border border-ink-100"}`}
+                className={`w-[44px] h-[44px] rounded-full items-center justify-center ${active ? "border-2 border-black" : "border border-ink-100"}`}
               >
-                <View className="w-8 h-8 rounded-full items-center justify-center" style={{ backgroundColor: hex }}>
-                  {active && <Feather name="check" size={14} color={id === "mono" ? C.white : dark ? "#0b0b0b" : "#ffffff"} />}
+                <View className="w-[32px] h-[32px] rounded-full items-center justify-center" style={{ backgroundColor: hex }}>
+                  {/* Accents are saturated on light pages and bright on dark ones, so the page color always contrasts. */}
+                  {active && <Feather name="check" size={14} color={C.white} />}
                 </View>
               </View>
               <Text className={`text-[11px] ${active ? "font-bold text-black" : "text-ink-400"}`}>{a.name}</Text>
@@ -58,16 +61,16 @@ export function AppearancePicker() {
 }
 
 /** Mini preview card showing the theme's page, ink and a sample event. */
-function ThemeSwatch({ mode, active, onPress }: { mode: ThemeMode; active: boolean; onPress: () => void }) {
+const ThemeSwatch = memo(function ThemeSwatch({ mode, active, onSelect }: { mode: ThemeMode; active: boolean; onSelect: (m: ThemeMode) => void }) {
   const accentId = useThemeStore((s) => s.accent);
   const isSystem = mode === "system";
   const theme = THEMES[isSystem ? "light" : mode];
-  const p = buildPalette(theme, ACCENTS[accentId]);
-  const dark = isSystem ? buildPalette(THEMES.dark, ACCENTS[accentId]) : null;
+  const p = useMemo(() => buildPalette(theme, ACCENTS[accentId]), [theme, accentId]);
+  const dark = useMemo(() => (isSystem ? buildPalette(THEMES.dark, ACCENTS[accentId]) : null), [isSystem, accentId]);
 
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => onSelect(mode)}
       activeOpacity={0.8}
       className={`rounded-2xl p-1 ${active ? "border-2 border-accent" : "border-2 border-transparent"}`}
       style={{ flex: 1 }}
@@ -84,7 +87,7 @@ function ThemeSwatch({ mode, active, onPress }: { mode: ThemeMode; active: boole
       </Text>
     </TouchableOpacity>
   );
-}
+});
 
 function MiniPreview({ p }: { p: ReturnType<typeof buildPalette> }) {
   return (

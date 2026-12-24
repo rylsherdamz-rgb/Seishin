@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Pressable, RefreshControl } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { useColors } from "@/theme/ThemeProvider";
@@ -51,7 +51,8 @@ export function DayTimeline({ date, today, items, onOpen, onToggleTodo, onCreate
   useEffect(() => {
     const first = placed.length ? Math.min(...placed.map((p) => p.start)) : null;
     const target = isToday ? nowMin - 90 : first !== null ? first - 30 : 8 * 60;
-    const y = Math.max(0, (target / 60) * HOUR_H);
+    // Snap to an hour line with a little headroom so its label isn't cut in half.
+    const y = Math.max(0, Math.floor(target / 60) * HOUR_H - 8);
     const t = setTimeout(() => scrollRef.current?.scrollTo({ y, animated: false }), 0);
     return () => clearTimeout(t);
     // Only on day change — not every minute tick.
@@ -70,7 +71,7 @@ export function DayTimeline({ date, today, items, onOpen, onToggleTodo, onCreate
       >
         <View style={{ height: HOUR_H * 24 + 12 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {HOURS.map((h) => (
-            <HourRow key={h} hour={h} onPress={(half) => onCreateAt(h * 60 + (half ? 30 : 0))} />
+            <HourRow key={h} hour={h} onCreateAt={onCreateAt} />
           ))}
           {/* Drawn before the events: it shows in the gaps and never strikes through a title. */}
           {isToday && <NowLine minutes={nowMin} />}
@@ -81,7 +82,7 @@ export function DayTimeline({ date, today, items, onOpen, onToggleTodo, onCreate
                 placed={p}
                 width={width - GUTTER - 12}
                 past={date < today || (isToday && p.end < nowMin)}
-                onPress={() => onOpen(p.item)}
+                onOpen={onOpen}
               />
             ))}
         </View>
@@ -90,10 +91,14 @@ export function DayTimeline({ date, today, items, onOpen, onToggleTodo, onCreate
   );
 }
 
-function HourRow({ hour, onPress }: { hour: number; onPress: (half: boolean) => void }) {
+// Memoized: the timeline re-renders every minute for the now line; the 24
+// hour rows and event blocks don't need to.
+const HourRow = memo(function HourRow({ hour, onCreateAt }: { hour: number; onCreateAt: (minutes: number) => void }) {
   return (
     <Pressable
-      onPress={(e) => onPress(e.nativeEvent.locationY > HOUR_H / 2)}
+      onPress={(e) => onCreateAt(hour * 60 + (e.nativeEvent.locationY > HOUR_H / 2 ? 30 : 0))}
+      accessibilityRole="button"
+      accessibilityLabel={`New event at ${hour === 0 ? "midnight" : hourLabel(hour)}`}
       className="flex-row active:bg-ink-25"
       style={{ position: "absolute", top: hour * HOUR_H + 6, left: 0, right: 0, height: HOUR_H }}
     >
@@ -103,16 +108,21 @@ function HourRow({ hour, onPress }: { hour: number; onPress: (half: boolean) => 
       <View className="flex-1 border-t border-ink-75" />
     </Pressable>
   );
-}
+});
 
-function EventBlock({ placed, width, past, onPress }: { placed: PlacedEvent; width: number; past: boolean; onPress: () => void }) {
+const EventBlock = memo(function EventBlock({ placed, width, past, onOpen }: {
+  placed: PlacedEvent;
+  width: number;
+  past: boolean;
+  onOpen: (item: CalendarItem) => void;
+}) {
   const { item, start, end, col, cols } = placed;
   const colW = width / cols;
   const height = ((end - start) / 60) * HOUR_H - 2;
   const compact = height < 40;
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => onOpen(item)}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={`${COPY.terms.event}: ${item.title}, ${item.time ?? ""}${item.endTime ? ` to ${item.endTime}` : ""}`}
@@ -138,7 +148,7 @@ function EventBlock({ placed, width, past, onPress }: { placed: PlacedEvent; wid
       </View>
     </TouchableOpacity>
   );
-}
+});
 
 function NowLine({ minutes }: { minutes: number }) {
   return (
@@ -153,11 +163,15 @@ function NowLine({ minutes }: { minutes: number }) {
   );
 }
 
-function UntimedBand({ items, onOpen, onToggleTodo }: { items: CalendarItem[]; onOpen: (i: CalendarItem) => void; onToggleTodo: (id: string) => void }) {
+const UntimedBand = memo(function UntimedBand({ items, onOpen, onToggleTodo }: {
+  items: CalendarItem[];
+  onOpen: (i: CalendarItem) => void;
+  onToggleTodo: (id: string) => void;
+}) {
   const C = useColors();
   return (
     <View className="px-4 pb-2 border-b border-ink-75">
-      <Text className="text-[10px] font-bold tracking-widest text-ink-300 mb-1.5">{COPY.calendar.allDayAndTasks}</Text>
+      <Text className="text-[10px] font-bold tracking-widest text-ink-300 mb-1.5" accessibilityRole="header">{COPY.calendar.allDayAndTasks}</Text>
       <View className="flex-row flex-wrap gap-1.5">
         {items.map((it) =>
           it.type === "todo" ? (
@@ -165,11 +179,14 @@ function UntimedBand({ items, onOpen, onToggleTodo }: { items: CalendarItem[]; o
               key={it.id}
               onPress={() => onOpen(it)}
               activeOpacity={0.7}
-              className="flex-row items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-full bg-ink-50 border border-ink-100"
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${COPY.terms.task}: ${it.title}`}
+              className="flex-row items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-full bg-ink-50 border border-ink-100 max-w-full"
             >
               <TouchableOpacity
                 onPress={() => it.todoId && onToggleTodo(it.todoId)}
-                hitSlop={12}
+                hitSlop={13}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !!it.completed }}
                 accessibilityLabel={it.title}
@@ -177,7 +194,7 @@ function UntimedBand({ items, onOpen, onToggleTodo }: { items: CalendarItem[]; o
               >
                 {it.completed && <Feather name="check" size={11} color={C.onAccent} />}
               </TouchableOpacity>
-              <Text className={`text-xs font-medium ${it.completed ? "text-ink-300 line-through" : "text-black"}`} numberOfLines={1}>
+              <Text className={`flex-shrink text-xs font-medium ${it.completed ? "text-ink-300 line-through" : "text-black"}`} numberOfLines={1}>
                 {it.title}
               </Text>
             </TouchableOpacity>
@@ -186,14 +203,17 @@ function UntimedBand({ items, onOpen, onToggleTodo }: { items: CalendarItem[]; o
               key={it.id}
               onPress={() => onOpen(it)}
               activeOpacity={0.7}
-              className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent"
+              hitSlop={{ top: 6, bottom: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${COPY.terms.event}: ${it.title}, ${COPY.calendar.allDay}`}
+              className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent max-w-full"
             >
               <Feather name="sun" size={11} color={C.onAccent} />
-              <Text className="text-xs font-semibold text-accent-on" numberOfLines={1}>{it.title}</Text>
+              <Text className="flex-shrink text-xs font-semibold text-accent-on" numberOfLines={1}>{it.title}</Text>
             </TouchableOpacity>
           ),
         )}
       </View>
     </View>
   );
-}
+});

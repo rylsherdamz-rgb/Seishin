@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { View, TouchableOpacity, Animated, Easing, Text } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
+import { THEMES } from "@/theme/themes";
+import { hitSlopFor } from "./touch";
 
 interface ToggleProps {
   value: boolean;
@@ -10,6 +12,8 @@ interface ToggleProps {
   activeColor?: string;
   inactiveColor?: string;
   thumbColor?: string;
+  /** Screen-reader label (ToggleWithLabel passes its label). */
+  accessibilityLabel?: string;
 }
 
 const SIZE_CONFIG = {
@@ -18,7 +22,19 @@ const SIZE_CONFIG = {
   large: { width: 60, height: 34, thumbSize: 30, padding: 2 },
 };
 
-export function Toggle({
+const SLOP = {
+  small: hitSlopFor(20, 36),
+  medium: hitSlopFor(28, 48),
+  large: hitSlopFor(34, 60),
+};
+
+// RN's cross-platform `boxShadow` (new architecture): one declaration renders
+// the same soft lift on iOS and Android, unlike shadow* (iOS) + elevation (Android).
+const THUMB_SHADOW = "0px 1px 3px rgba(0, 0, 0, 0.18)";
+// Classic white thumb on light themes (matches the platform switch).
+const LIGHT_THUMB = THEMES.light.ink.white;
+
+export const Toggle = memo(function Toggle({
   value,
   onValueChange,
   disabled = false,
@@ -26,84 +42,74 @@ export function Toggle({
   activeColor: activeProp,
   inactiveColor: inactiveProp,
   thumbColor: thumbProp,
+  accessibilityLabel,
 }: ToggleProps) {
   const { colors: T, dark } = useTheme();
   const activeColor = activeProp ?? T.accent;
   const inactiveColor = inactiveProp ?? (dark ? T.ink200 : T.ink100);
   // Light themes keep the classic white thumb; dark themes use bright ink.
-  const thumbColor = thumbProp ?? (dark ? T.black : "#ffffff");
+  const thumbColor = thumbProp ?? (dark ? T.black : LIGHT_THUMB);
   const { width, height, thumbSize, padding } = SIZE_CONFIG[size];
-  const translateX = useRef(new Animated.Value(value ? width - thumbSize - padding : padding)).current;
+  const on = width - thumbSize - padding;
+  const translateX = useRef(new Animated.Value(value ? on : padding)).current;
 
-  // Keep the visual state in sync when the parent changes `value` itself.
+  // Single source of truth: the thumb follows `value`, whether the change came
+  // from a tap (parent updates synchronously) or from elsewhere.
   useEffect(() => {
     Animated.timing(translateX, {
-      toValue: value ? width - thumbSize - padding : padding,
+      toValue: value ? on : padding,
       duration: 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [padding, thumbSize, translateX, value, width]);
+  }, [on, padding, translateX, value]);
 
-  const animate = (toValue: boolean) => {
-    Animated.timing(translateX, {
-      toValue: toValue ? width - thumbSize - padding : padding,
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  };
+  const trackStyle = useMemo(
+    () => ({
+      width,
+      height,
+      borderRadius: height / 2,
+      backgroundColor: translateX.interpolate({
+        inputRange: [padding, on],
+        outputRange: [inactiveColor, activeColor],
+        extrapolate: "clamp",
+      }),
+    }),
+    [width, height, translateX, padding, on, inactiveColor, activeColor],
+  );
 
-  const handlePress = () => {
-    if (disabled) return;
-    const newValue = !value;
-    onValueChange(newValue);
-    animate(newValue);
-  };
-
-  const trackColor = translateX.interpolate({
-    inputRange: [padding, width - thumbSize - padding],
-    outputRange: [inactiveColor, activeColor],
-    extrapolate: "clamp",
-  });
+  const thumbStyle = useMemo(
+    () => ({
+      position: "absolute" as const,
+      top: padding,
+      left: 0,
+      width: thumbSize,
+      height: thumbSize,
+      borderRadius: thumbSize / 2,
+      backgroundColor: thumbColor,
+      boxShadow: THUMB_SHADOW,
+      transform: [{ translateX }],
+    }),
+    [padding, thumbSize, thumbColor, translateX],
+  );
 
   return (
     <TouchableOpacity
-      onPress={handlePress}
+      onPress={() => { if (!disabled) onValueChange(!value); }}
       disabled={disabled}
       activeOpacity={0.7}
-      className="flex-row items-center"
+      hitSlop={SLOP[size]}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }}
+      className={`flex-row items-center ${disabled ? "opacity-50" : ""}`}
     >
-      <Animated.View
-        style={{
-          width,
-          height,
-          borderRadius: height / 2,
-          backgroundColor: trackColor,
-          overflow: "hidden",
-        }}
-      >
-        <Animated.View
-          style={{
-            position: "absolute",
-            top: padding,
-            left: 0,
-            width: thumbSize,
-            height: thumbSize,
-            borderRadius: thumbSize / 2,
-            backgroundColor: thumbColor,
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.15,
-            shadowRadius: 3,
-            elevation: 2,
-            transform: [{ translateX }],
-          }}
-        />
+      <Animated.View style={trackStyle}>
+        <Animated.View style={thumbStyle} />
       </Animated.View>
     </TouchableOpacity>
   );
-}
+});
 
 export function ToggleWithLabel({
   label,
@@ -118,7 +124,9 @@ export function ToggleWithLabel({
   const labelClassName = `text-sm font-medium ${disabled ? "text-ink-400" : "text-black"} ${labelStyle || ""}`;
   return (
     <View className="flex-row items-center justify-between">
-      <Text className={labelClassName}>{label}</Text>
+      <Text className={labelClassName} importantForAccessibility="no" accessibilityElementsHidden>
+        {label}
+      </Text>
       <Toggle
         value={value}
         onValueChange={onValueChange}
@@ -126,6 +134,7 @@ export function ToggleWithLabel({
         size={size}
         activeColor={activeColor}
         inactiveColor={inactiveColor}
+        accessibilityLabel={label}
       />
     </View>
   );

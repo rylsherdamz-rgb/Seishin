@@ -14,6 +14,14 @@ function providerLabel(m: AgentMessage): string {
   return name ? `${brain} · ${name}` : brain;
 }
 
+const COPY_HIT_SLOP = { top: 14, bottom: 14, left: 10, right: 10 };
+
+/** "create_event" → "Create event". */
+function toolLabel(name: string): string {
+  const s = name.replace(/[_-]+/g, " ").trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : name;
+}
+
 interface Props {
   item: AgentMessage;
   copied: boolean;
@@ -46,11 +54,11 @@ export const MessageBubble = memo(function MessageBubble({ item, copied, onCopy 
         {item.toolName ? (
           <View className="flex-row items-center gap-1.5 mb-2 pb-2 border-b border-ink-100">
             <Feather name="check-circle" size={12} color={C.success} />
-            <Text className="text-xs font-semibold text-ink-500 flex-1" numberOfLines={1}>{item.toolName}</Text>
+            <Text className="text-xs font-semibold text-ink-500 flex-1" numberOfLines={1}>{toolLabel(item.toolName)}</Text>
           </View>
         ) : null}
         {isUser ? (
-          <Text className="text-[15px] leading-[21px] text-accent-on">{item.content}</Text>
+          <Text selectable className="text-base text-accent-on">{item.content}</Text>
         ) : (
           <Markdown content={item.content} />
         )}
@@ -60,16 +68,16 @@ export const MessageBubble = memo(function MessageBubble({ item, copied, onCopy 
               att.type === "image" ? (
                 <Photo key={i} uri={att.uri} width={80} height={80} radius={10} />
               ) : (
-                <View key={i} className="flex-row items-center gap-1 bg-white/60 rounded-lg px-2 py-1.5">
+                <View key={i} className="flex-row items-center gap-1 bg-white/80 rounded-lg px-2 py-1.5 max-w-[220px]">
                   <Feather name="file" size={12} color={C.ink500} />
-                  <Text className="text-xs text-ink-600">{att.name || "File"}</Text>
+                  <Text className="text-xs text-ink-600 shrink" numberOfLines={1}>{att.name || "File"}</Text>
                 </View>
               ),
             )}
           </View>
         ) : null}
       </View>
-      <View className="flex-row items-center gap-3 mt-1 px-1">
+      <View className={`flex-row items-center gap-3 mt-1 px-1 ${isUser ? "" : "max-w-[86%]"}`}>
         <Text className="text-[11px] text-ink-400">{time}</Text>
         {item.role === "assistant" && item.provider ? (
           <View className="flex-row items-center gap-1 shrink" accessibilityLabel={`Answered by ${providerLabel(item)}`}>
@@ -80,7 +88,7 @@ export const MessageBubble = memo(function MessageBubble({ item, copied, onCopy 
         {!isUser ? (
           <TouchableOpacity
             onPress={() => onCopy(item.content, item.id)}
-            hitSlop={10}
+            hitSlop={COPY_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={copied ? "Copied" : "Copy message"}
             className="flex-row items-center gap-1"

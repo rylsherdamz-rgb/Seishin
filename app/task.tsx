@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Alert, Linking } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Alert, Linking, Platform } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
+import { BACK_ICON } from "@/components/ui/PushedHeader";
 import { useTodoStore } from "@/stores/todo-store";
 import { useNotesStore } from "@/stores/notes-store";
 import { useColors } from "@/theme/ThemeProvider";
 import { Photo } from "@/components/ui/Photo";
+import { PickerModal } from "@/components/ui/PickerModal";
 import { dueLabel, type ReminderLevel } from "@/services/reminder-plan";
 import { levelOf } from "@/services/task-reminders";
 
@@ -35,8 +37,12 @@ export default function TaskScreen() {
     return (
       <View className="flex-1 bg-white items-center justify-center px-8">
         <Stack.Screen options={{ headerShown: false }} />
+        <View className="w-16 h-16 bg-ink-50 border border-ink-100 rounded-full items-center justify-center mb-4">
+          <Feather name="check-square" size={24} color={C.ink300} />
+        </View>
         <Text className="text-base font-semibold text-black">This task no longer exists</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-4 h-11 px-5 rounded-full bg-ink-50 justify-center">
+        <Text className="text-sm text-ink-500 mt-1 text-center">It may have been deleted or synced away.</Text>
+        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" className="mt-5 h-[44px] px-5 rounded-full bg-ink-50 justify-center">
           <Text className="text-sm font-semibold text-black">Go back</Text>
         </TouchableOpacity>
       </View>
@@ -49,13 +55,19 @@ export default function TaskScreen() {
   const overdue = !!due && !todo.completed && due.getTime() < Date.now();
   const photos = (note?.attachments ?? []).filter((a) => a.type === "image");
   const level = levelOf(todo);
+  // Keep the time already set; a new deadline means "that day" (23:59).
+  const pickDue = (d: Date) => {
+    const h = due ? due.getHours() : 23;
+    const m = due ? due.getMinutes() : 59;
+    updateTodo(todo.id, { dueDate: new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).toISOString() });
+  };
 
   return (
     <View className="flex-1 bg-white">
       <Stack.Screen options={{ headerShown: false }} />
       <View className="flex-row items-center h-14 px-1">
-        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-12 h-12 items-center justify-center">
-          <Feather name="arrow-left" size={22} color={C.ink800} />
+        <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="w-[48px] h-[48px] items-center justify-center">
+          <Feather name={BACK_ICON} size={22} color={C.ink800} />
         </TouchableOpacity>
         <View className="flex-1" />
         <TouchableOpacity
@@ -67,13 +79,17 @@ export default function TaskScreen() {
           }
           accessibilityRole="button"
           accessibilityLabel="Delete task"
-          className="w-12 h-12 items-center justify-center"
+          className="w-[48px] h-[48px] items-center justify-center"
         >
           <Feather name="trash-2" size={20} color={C.ink700} />
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+      >
         {todo.subject ? <Text className="text-xs font-bold tracking-wide text-accent">{todo.subject.toUpperCase()}</Text> : null}
         {/* Tap to rename; saved when editing ends (an emptied title snaps back). */}
         <TextInput
@@ -89,6 +105,7 @@ export default function TaskScreen() {
           returnKeyType="done"
           maxLength={200}
           accessibilityLabel="Task title"
+          scrollEnabled={false}
           className={`text-[26px] font-bold leading-8 mt-1 p-0 ${todo.completed ? "text-ink-400 line-through" : "text-black"}`}
         />
 
@@ -97,7 +114,7 @@ export default function TaskScreen() {
             onPress={() => setPicking(true)}
             accessibilityRole="button"
             accessibilityLabel={due ? "Change due date" : "Add a due date"}
-            className={`flex-row items-center gap-2 h-9 px-3.5 rounded-full shrink ${overdue ? "bg-danger-soft" : "bg-ink-50"}`}
+            className={`flex-row items-center gap-2 h-[44px] px-4 rounded-full shrink ${overdue ? "bg-danger-soft" : "bg-ink-50"}`}
           >
             <Feather name={due ? "clock" : "calendar"} size={14} color={overdue ? C.danger : C.ink700} />
             <Text className={`shrink text-[13px] font-semibold ${overdue ? "text-danger" : "text-ink-800"}`} numberOfLines={1}>
@@ -111,27 +128,12 @@ export default function TaskScreen() {
               onPress={() => updateTodo(todo.id, { dueDate: undefined })}
               accessibilityRole="button"
               accessibilityLabel="Remove due date"
-              className="w-9 h-9 rounded-full bg-ink-50 items-center justify-center"
+              className="w-[44px] h-[44px] rounded-full bg-ink-50 items-center justify-center"
             >
               <Feather name="x" size={14} color={C.ink700} />
             </TouchableOpacity>
           ) : null}
         </View>
-        {picking ? (
-          <DateTimePicker
-            value={due ?? new Date()}
-            mode="date"
-            onChange={(_, d) => {
-              setPicking(false);
-              if (!d) return;
-              // Keep the time already set; a new deadline means "that day" (23:59).
-              const h = due ? due.getHours() : 23;
-              const m = due ? due.getMinutes() : 59;
-              updateTodo(todo.id, { dueDate: new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).toISOString() });
-            }}
-          />
-        ) : null}
-
         {items.length > 0 ? (
           <View className="mt-6">
             <View className="flex-row items-center justify-between mb-2">
@@ -147,7 +149,8 @@ export default function TaskScreen() {
                 onPress={() => toggleItem(todo.id, it.id)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: it.done }}
-                className="flex-row items-start gap-3 py-3 border-b border-ink-75"
+                accessibilityLabel={`${n + 1}. ${it.text}`}
+                className="flex-row items-start gap-3 py-3 min-h-[48px] border-b border-ink-75"
               >
                 <View className={`w-6 h-6 rounded-md border-2 items-center justify-center mt-0.5 ${it.done ? "bg-accent border-accent" : "border-ink-300"}`}>
                   {it.done ? <Feather name="check" size={14} color={C.onAccent} /> : null}
@@ -170,7 +173,7 @@ export default function TaskScreen() {
                 onPress={() => updateTodo(todo.id, { reminder: l.value })}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                className={`flex-1 h-10 rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
+                className={`flex-1 h-[40px] rounded-xl items-center justify-center ${on ? "bg-white shadow-subtle" : ""}`}
               >
                 <Text className={`text-[13px] font-semibold ${on ? "text-black" : "text-ink-500"}`}>{l.label}</Text>
               </TouchableOpacity>
@@ -182,7 +185,7 @@ export default function TaskScreen() {
           <TouchableOpacity
             onPress={() => Linking.openURL(todo.external!.url!).catch(() => Alert.alert("Couldn't open link"))}
             accessibilityRole="link"
-            className="mt-6 h-12 rounded-2xl bg-ink-50 flex-row items-center justify-center gap-2"
+            className="mt-6 h-[48px] rounded-2xl bg-ink-50 flex-row items-center justify-center gap-2"
           >
             <Feather name="external-link" size={16} color={C.black} />
             <Text className="text-sm font-semibold text-black">
@@ -225,6 +228,23 @@ export default function TaskScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Android: native dialog. iOS has no dialog mode, so use the inline picker in a modal. */}
+      {Platform.OS === "android" && picking ? (
+        <DateTimePicker
+          value={due ?? new Date()}
+          mode="date"
+          onChange={(_, d) => { setPicking(false); if (d) pickDue(d); }}
+        />
+      ) : null}
+      <PickerModal
+        visible={Platform.OS !== "android" && picking}
+        title="Due date"
+        mode="date"
+        value={due ?? new Date()}
+        onConfirm={pickDue}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }

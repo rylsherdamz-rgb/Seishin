@@ -34,10 +34,16 @@ export const NativeAlarm = NativeModules.AlarmFullScreen as
 export const ALARM_CHANNEL = "event-alarm";
 export const REMINDER_CHANNEL = "event-reminders";
 
-export async function ensureNotificationPermission(): Promise<boolean> {
+/**
+ * `prompt: false` only checks. Launch uses that so the system dialog isn't the
+ * first thing people see (Apple's guidance); it appears the first time a task
+ * or event actually needs a reminder.
+ */
+export async function ensureNotificationPermission({ prompt = true }: { prompt?: boolean } = {}): Promise<boolean> {
   try {
     const settings = await Notifications.getPermissionsAsync();
     if (settings.granted) return true;
+    if (!prompt || settings.canAskAgain === false) return false;
     return (await Notifications.requestPermissionsAsync()).granted;
   } catch {
     return false;

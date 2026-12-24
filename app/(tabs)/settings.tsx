@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { View, Text, ScrollView, TouchableOpacity, TextInput, FlatList, ActivityIndicator, Platform } from "react-native";
+import Constants from "expo-constants";
 import { Sheet } from "@/components/ui/Sheet";
 
 import { router } from "expo-router";
-import * as DocumentPicker from "expo-document-picker";
 import { useSettingsStore } from "@/stores/settings-store";
 import {
   getStorageSizes, clearAllStorage,
@@ -13,7 +13,6 @@ import { clearOcrHistory } from "@/services/ocr";
 import { factoryReset } from "@/services/factory-reset";
 import { useKeyboardPadding } from "@/hooks/useKeyboardPadding";
 import { pickAlarmRingtone, applyAlarmRingtone } from "@/services/notification-service";
-import * as FileSystem from "expo-file-system/legacy";
 import { Card } from "@/components/ui/Card";
 import { AlertDialog } from "@/components/ui/AlertDialog";
 import { Logo } from "@/components/Logo";
@@ -21,7 +20,6 @@ import { Toggle } from "@/components/ui/Toggle";
 import { NativeAlarm } from "@/services/notify-core";
 import Feather from "@expo/vector-icons/Feather";
 import { fetchNimModels, fetchAllNimModels, cacheNimModels, textChatModels } from "@/services/nim-models";
-import { notTextChatReason } from "@/services/gguf-check";
 import { useColors } from "@/theme/ThemeProvider";
 import { AppearancePicker } from "@/components/AppearancePicker";
 import { DisplayControls } from "@/components/settings/DisplayControls";
@@ -29,6 +27,7 @@ import { TierBadge } from "@/components/ui/TierBadge";
 import { BackupSection } from "@/components/BackupSection";
 import { WidgetsSection } from "@/components/settings/WidgetsSection";
 import { RemindersCheck } from "@/components/settings/RemindersCheck";
+import { SectionHeader, SettingsGroup, SettingsRow } from "@/components/settings/SettingsGroup";
 
 const storageCategories = [
   { label: "Calendar Events", key: "events" as const, storage: eventsStorage, icon: "calendar" as const },
@@ -38,44 +37,15 @@ const storageCategories = [
   { label: "Invites", key: "invites" as const, storage: invitesStorage, icon: "send" as const },
 ];
 
-function SectionHeader({ title }: { title: string }) {
-  return (
-    <Text className="text-[11px] font-extrabold text-ink-500 uppercase tracking-widest mb-2.5 mt-7 first:mt-0">
-      {title}
-    </Text>
-  );
-}
-
-function MenuRow({
-  icon, label, subtitle, right, onPress,
-}: {
-  icon: React.ComponentProps<typeof Feather>["name"];
-  label: string;
-  subtitle?: string;
-  right?: React.ReactNode;
-  onPress?: () => void;
-}) {
-  const T = useColors();
-  return (
-    <TouchableOpacity disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? "button" : undefined} className="flex-row items-center gap-3 min-h-[56px] px-4 border-b border-ink-75 active:opacity-60">
-      <View className="w-9 h-9 bg-white rounded-xl items-center justify-center">
-        <Feather name={icon} size={16} color={T.black} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-[15px] font-semibold text-black">{label}</Text>
-        {subtitle && <Text className="text-xs text-ink-400 mt-0.5">{subtitle}</Text>}
-      </View>
-      {right || (onPress && <Feather name="chevron-right" size={16} color={T.ink150} />)}
-    </TouchableOpacity>
-  );
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
+const IOS = Platform.OS === "ios";
+const APP_VERSION = Constants.expoConfig?.version ?? "1.0.0";
+const QUICK_MODELS = [
+  { id: "meta/llama-3.2-1b-instruct", label: "Llama 1B", desc: "Fastest" },
+  { id: "meta/llama-3.2-3b-instruct", label: "Llama 3B", desc: "Balanced" },
+  { id: "mistralai/mistral-7b-instruct-v0.3", label: "Mistral 7B", desc: "Smart" },
+  { id: "nvidia/llama-3.1-nemotron-70b-instruct", label: "Nemotron 70B", desc: "Best" },
+];
+const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 
 export default function SettingsScreen() {
   const T = useColors();
@@ -87,7 +57,6 @@ export default function SettingsScreen() {
   const nimModel = useSettingsStore((s) => s.nimModel);
   const setNimModel = useSettingsStore((s) => s.setNimModel);
   const modelPath = useSettingsStore((s) => s.modelPath);
-  const setModelPath = useSettingsStore((s) => s.setModelPath);
   const alarmRingtoneUri = useSettingsStore((s) => s.alarmRingtoneUri);
   const alarmRingtoneName = useSettingsStore((s) => s.alarmRingtoneName);
   const setAlarmRingtone = useSettingsStore((s) => s.setAlarmRingtone);
@@ -95,7 +64,6 @@ export default function SettingsScreen() {
   const [nimKey, setNimKey] = useState("");
   const [nimEp, setNimEp] = useState("");
   const [nimMd, setNimMd] = useState("");
-  const [ggufPath, setGgufPath] = useState("");
   const [showStorage, setShowStorage] = useState(false);
   const [showAiConfig, setShowAiConfig] = useState(false);
 
@@ -104,17 +72,14 @@ export default function SettingsScreen() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const keyboardPadding = useKeyboardPadding();
-  const modelSnapPoints = useMemo(() => ["40%", "50%"], []);
+  // Tall enough that the search box stays above the keyboard.
+  const modelSnapPoints = useMemo(() => ["60%", "90%"], []);
 
-  const [ggufFileName, setGgufFileName] = useState("");
-  const [ggufCopying, setGgufCopying] = useState(false);
-  const [ggufCopyProgress, setGgufCopyProgress] = useState("");
-  const [ggufFileSize, setGgufFileSize] = useState(0);
-  const [ggufPicking, setGgufPicking] = useState(false);
   const [modalConfig, setModalConfig] = useState<{ title: string; message: string } | null>(null);
   // Native foreground service that keeps reminders working while the app is closed.
   const [keepAlive, setKeepAliveState] = useState(true);
   useEffect(() => {
+    if (Platform.OS !== "android") return;
     NativeAlarm?.isKeepAliveEnabled?.().then(setKeepAliveState).catch(() => {});
   }, []);
   const toggleKeepAlive = (on: boolean) => {
@@ -132,12 +97,7 @@ export default function SettingsScreen() {
     setNimKey(apiKeys.nim);
     setNimEp(nimEndpoint);
     setNimMd(nimModel);
-    setGgufPath(modelPath || "");
-    if (modelPath) {
-      const parts = modelPath.split("/");
-      setGgufFileName(parts[parts.length - 1] || "");
-    }
-  }, [apiKeys.nim, nimEndpoint, nimModel, modelPath]);
+  }, [apiKeys.nim, nimEndpoint, nimModel]);
 
   const confirmClear = useCallback((title: string, onClear: () => void) => {
     setConfirmConfig({
@@ -202,58 +162,6 @@ export default function SettingsScreen() {
     setModalConfig({ title: "Saved", message: "NVIDIA NIM config updated. Switch to NIM mode in the Agent tab." });
   }, [nimKey, nimEp, nimMd, setApiKey, setNimEndpoint, setNimModel, setModalConfig]);
 
-  const saveModelPath = useCallback(async () => {
-    if (!ggufPath) {
-      setModelPath(null);
-      setModalConfig({ title: "Saved", message: "Model path cleared." });
-      return;
-    }
-    setGgufCopying(true);
-    setGgufCopyProgress("Copying model file…");
-    try {
-      const docsDir = FileSystem.documentDirectory || "";
-      const modelDir = `${docsDir}Models/`;
-      const fileName = ggufFileName || `model-${Date.now()}.gguf`;
-      const dest = `${modelDir}${fileName}`;
-      await FileSystem.makeDirectoryAsync(modelDir, { intermediates: true });
-      await FileSystem.copyAsync({ from: ggufPath, to: dest });
-      setModelPath(dest);
-      setGgufPath(dest);
-      setModalConfig({ title: "Saved", message: `Model copied and ready. (${ggufFileName})` });
-    } catch (e) {
-      setModalConfig({ title: "Copy Failed", message: (e instanceof Error && e.message) || "Could not copy the model file. Try picking from a different location." });
-    } finally {
-      setGgufCopying(false);
-      setGgufCopyProgress("");
-    }
-  }, [ggufPath, ggufFileName, setModelPath, setGgufPath, setModalConfig, setGgufCopying, setGgufCopyProgress]);
-
-  const pickGgufFile = useCallback(async () => {
-    try {
-      setGgufPicking(true);
-      const result = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
-        copyToCacheDirectory: false,
-      });
-      if (!result.canceled && result.assets?.length > 0) {
-        const asset = result.assets[0];
-        // Catch embedding/vision/speech files before a multi-GB copy.
-        const reason = notTextChatReason(asset.name || "");
-        if (reason) {
-          setModalConfig({ title: "Not a chat model", message: reason });
-          return;
-        }
-        setGgufPath(asset.uri);
-        setGgufFileName(asset.name || "");
-        setGgufFileSize(asset.size ?? 0);
-      }
-    } catch (e) {
-      setModalConfig({ title: "Could not browse files", message: "The file picker did not respond. Try again." });
-    } finally {
-      setGgufPicking(false);
-    }
-  }, [setGgufPicking, setGgufPath, setGgufFileName, setGgufFileSize, setModalConfig]);
-
   const openModelPicker = useCallback(async () => {
     setShowModelPicker(true);
     if (models.length > 0) return;
@@ -276,35 +184,49 @@ export default function SettingsScreen() {
     return (
       <TouchableOpacity
         onPress={() => { setNimMd(item); setShowModelPicker(false); setModelSearch(""); }}
-        className={`flex-row items-center gap-3 py-3 px-3 rounded-lg mb-1 ${
-          item === nimMd ? "bg-black" : "bg-ink-100"
+        accessibilityRole="radio"
+        accessibilityState={{ selected: item === nimMd }}
+        className={`flex-row items-center gap-3 min-h-[48px] px-3 rounded-xl mb-1 ${
+          item === nimMd ? "bg-accent" : "bg-ink-50"
         }`}
       >
-        <Feather name="cpu" size={14} color={item === nimMd ? T.white : T.ink300} />
-        <Text className={`text-sm flex-1 ${item === nimMd ? "text-white font-medium" : "text-black"}`} numberOfLines={1}>
+        <Feather name="cpu" size={14} color={item === nimMd ? T.onAccent : T.ink500} />
+        <Text className={`text-sm flex-1 ${item === nimMd ? "text-accent-on font-semibold" : "text-black"}`} numberOfLines={1}>
           {item}
         </Text>
         <TierBadge modelId={item} />
         {item === nimMd && (
-          <Feather name="check" size={14} color={T.white} />
+          <Feather name="check" size={14} color={T.onAccent} />
         )}
       </TouchableOpacity>
     );
-  }, [nimMd, setNimMd, setShowModelPicker, setModelSearch]);
+  }, [nimMd, T]);
+
+  const modelName = modelPath ? modelPath.split("/").pop() : null;
 
   return (
     <View className="flex-1 bg-white">
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} alwaysBounceVertical contentContainerStyle={{ paddingBottom: keyboardPadding }}>
-        <View className="px-5 pb-12">
-          <View className="flex-row items-center gap-3 mb-6 pt-3">
+      <ScrollView
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={IOS ? "interactive" : "on-drag"}
+        // iOS scrolls the focused field above the keyboard itself; Android
+        // (edge-to-edge) needs the keyboard height as extra bottom padding.
+        automaticallyAdjustKeyboardInsets={IOS}
+        contentContainerStyle={{ paddingBottom: IOS ? 0 : keyboardPadding }}
+      >
+        <View className="px-4 pb-12">
+          <View className="flex-row items-center gap-3 mb-4 pt-3 px-1">
             <Logo size={32} />
-            <View>
-              <Text className="text-[30px] font-extrabold tracking-tightest text-black">Settings</Text>
-              <Text className="text-sm text-ink-400">App configuration</Text>
+            <View className="flex-1">
+              <Text className="text-[30px] leading-9 font-extrabold tracking-tightest text-black" accessibilityRole="header">Settings</Text>
+              <Text className="text-sm text-ink-500">App configuration</Text>
             </View>
           </View>
 
-          <SectionHeader title="Appearance" />
+          <SectionHeader title="Appearance" first />
           <Card variant="elevated" className="mb-4">
             <AppearancePicker />
           </Card>
@@ -312,224 +234,195 @@ export default function SettingsScreen() {
             <DisplayControls />
           </Card>
 
-          <SectionHeader title="Quick Access" />
-          <Card className="mb-4 p-0 overflow-hidden">
-            <MenuRow icon="link" label="Connectors" subtitle="Google Calendar, Drive, notifications" onPress={() => router.push("/connectors")} />
-            <MenuRow icon="zap" label="Smart capture" subtitle="Turn assignment photos into tasks + reminders" onPress={() => router.push("/capture")} />
-            <MenuRow icon="check-square" label="Tasks" subtitle="Your task list and due dates" onPress={() => router.push("/todo")} />
-            <MenuRow icon="send" label="Invites" subtitle="Invitation cards and P2P codes" onPress={() => router.push("/invites")} />
-          </Card>
+          <SectionHeader title="Quick access" />
+          <SettingsGroup>
+            <SettingsRow icon="link" label="Connectors" sub="Calendars, school feeds, Todoist, Notion" onPress={() => router.push("/connectors")} />
+            <SettingsRow icon="zap" label="Smart capture" sub="Turn assignment photos into tasks + reminders" onPress={() => router.push("/capture")} />
+            <SettingsRow icon="check-square" label="Tasks" sub="Your task list and due dates" onPress={() => router.push("/todo")} />
+            <SettingsRow icon="send" label="Invites" sub="Invitation cards and P2P codes" onPress={() => router.push("/invites")} />
+          </SettingsGroup>
 
-          <SectionHeader title="AI Configuration" />
-          <TouchableOpacity onPress={() => setShowAiConfig(!showAiConfig)} activeOpacity={0.7}>
-            <Card variant="elevated" className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center gap-3 flex-1">
-                <View className="w-10 h-10 bg-ink-100 rounded-full items-center justify-center">
-                  <Feather name="cpu" size={16} color={T.black} />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-sm font-medium text-black">AI · on-device first</Text>
-                  <Text className="text-xs text-ink-400 mt-0.5" numberOfLines={2}>
-                    {modelPath ? `On-device: ${modelPath.split("/").pop()}` : "On-device: no model yet"}
-                    {apiKeys.nim ? " · NVIDIA NIM ready" : " · NVIDIA NIM optional"}
+          <SectionHeader title="AI" />
+          <SettingsGroup>
+            <SettingsRow
+              icon="cpu"
+              label="AI · on-device first"
+              sub={`${modelName ? `On-device: ${modelName}` : "On-device: no model yet"}${apiKeys.nim ? " · NVIDIA NIM ready" : " · NVIDIA NIM optional"}`}
+              onPress={() => setShowAiConfig((v) => !v)}
+              right={<Feather name={showAiConfig ? "chevron-up" : "chevron-down"} size={18} color={T.ink400} />}
+            />
+            {showAiConfig ? (
+              <View className="px-4 pt-3 pb-4">
+                <Text className="text-sm font-semibold text-black">On-device model</Text>
+                <Text className="text-xs text-ink-500 mt-0.5 mb-3 leading-4">
+                  Runs on this device — offline and private. It can add and change your events, tasks and notes.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => router.push("/models")}
+                  accessibilityRole="button"
+                  accessibilityLabel={modelName ? `On-device model ${modelName}. Open the model gallery` : "Open the model gallery"}
+                  className="h-[48px] bg-white border border-ink-100 rounded-xl px-4 flex-row items-center gap-3"
+                >
+                  <Feather name="grid" size={16} color={T.black} />
+                  <Text className="text-sm font-semibold text-black flex-1" numberOfLines={1}>
+                    {modelName ?? "Open the model gallery"}
                   </Text>
-                </View>
+                  <Feather name="chevron-right" size={16} color={T.ink300} />
+                </TouchableOpacity>
+
+                <View className="h-px bg-ink-75 my-4" />
+
+                <Text className="text-sm font-semibold text-black">NVIDIA NIM · optional cloud</Text>
+                <Text className="text-xs text-ink-500 mt-0.5 mb-3 leading-4">
+                  Bigger models over the internet with every tool. Only used when you pick NVIDIA NIM in the agent.
+                </Text>
+                <Text className="text-xs font-semibold text-ink-500 mb-2">API key</Text>
+                <TextInput
+                  className="h-[48px] bg-white border border-ink-100 rounded-xl px-4 text-sm text-black"
+                  placeholder="Enter your NVIDIA NIM key"
+                  placeholderTextColor={T.ink400}
+                  value={nimKey}
+                  onChangeText={setNimKey}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                  textContentType="password"
+                  accessibilityLabel="NVIDIA NIM API key"
+                />
+                <Text className="text-xs font-semibold text-ink-500 mb-2 mt-4">Endpoint</Text>
+                <TextInput
+                  className="h-[48px] bg-white border border-ink-100 rounded-xl px-4 text-sm text-black"
+                  placeholder="https://integrate.api.nvidia.com/v1"
+                  placeholderTextColor={T.ink400}
+                  value={nimEp}
+                  onChangeText={setNimEp}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  textContentType="URL"
+                  accessibilityLabel="NIM endpoint"
+                />
+                <Text className="text-xs font-semibold text-ink-500 mb-2 mt-4">Model</Text>
+                <TouchableOpacity
+                  onPress={openModelPicker}
+                  accessibilityRole="button"
+                  accessibilityLabel={nimMd ? `Model ${nimMd}. Change` : "Select a model"}
+                  className="h-[48px] bg-white border border-ink-100 rounded-xl px-4 flex-row items-center justify-between"
+                >
+                  <Text className={`text-sm flex-1 ${nimMd ? "text-black" : "text-ink-400"}`} numberOfLines={1}>
+                    {nimMd || "Select a model"}
+                  </Text>
+                  {!!nimMd && <TierBadge modelId={nimMd} className="mr-2" />}
+                  <Feather name="chevron-down" size={16} color={T.ink400} />
+                </TouchableOpacity>
+                <Text className="text-xs font-semibold text-ink-500 mb-2 mt-4">Quick picks</Text>
+                <ScrollView horizontal className="-mx-4" contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} showsHorizontalScrollIndicator={false}>
+                  {QUICK_MODELS.map((m) => {
+                    const on = nimMd === m.id;
+                    return (
+                      <TouchableOpacity
+                        key={m.id}
+                        onPress={() => setNimMd(m.id)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={`${m.label}, ${m.desc}`}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border justify-center ${on ? "bg-accent border-accent" : "bg-white border-ink-100"}`}
+                      >
+                        <Text className={`text-xs font-semibold ${on ? "text-accent-on" : "text-black"}`}>{m.label}</Text>
+                        <Text className={`text-[11px] mt-0.5 ${on ? "text-accent-on opacity-70" : "text-ink-500"}`}>{m.desc}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <TouchableOpacity
+                  onPress={saveNimConfig}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save NVIDIA NIM settings"
+                  className="bg-accent h-[44px] px-6 mt-4 rounded-xl items-center justify-center self-end"
+                >
+                  <Text className="text-accent-on text-sm font-semibold">Save</Text>
+                </TouchableOpacity>
               </View>
-              <Feather name={showAiConfig ? "chevron-up" : "chevron-down"} size={18} color={T.ink200} />
-            </Card>
-          </TouchableOpacity>
-
-          {showAiConfig && (
-            <Card className="mb-4">
-              <Text className="text-sm font-semibold text-black">On-device model</Text>
-              <Text className="text-xs text-ink-400 mt-0.5 mb-3">
-                A .gguf file that runs on this phone — offline and private. It can add and change your events, tasks and notes.
-              </Text>
-              <TouchableOpacity
-                onPress={pickGgufFile}
-                disabled={ggufPicking}
-                className="h-11 bg-white border border-ink-200 rounded-lg px-4 flex-row items-center gap-3 mb-2"
-              >
-                {ggufPicking ? (
-                  <ActivityIndicator size="small" color={T.ink300} />
-                ) : (
-                  <Feather name="folder" size={16} color={T.ink300} />
-                )}
-                <Text className={`text-sm flex-1 ${ggufFileName ? "text-black" : "text-ink-300"}`}>
-                  {ggufFileName || (ggufPicking ? "Reading large file…" : "Tap to select a .gguf file")}
-                </Text>
-                {!!ggufFileName && (
-                  <TouchableOpacity onPress={() => { setGgufPath(""); setGgufFileName(""); }}>
-                    <Feather name="x-circle" size={14} color={T.ink200} />
-                  </TouchableOpacity>
-                )}
-              </TouchableOpacity>
-              {ggufCopying && (
-                <View className="bg-ink-50 rounded-lg p-3 mb-2">
-                  <View className="flex-row items-center gap-2 mb-2">
-                    <ActivityIndicator size="small" color={T.ink500} />
-                    <Text className="text-xs text-ink-600 flex-1">
-                      Copying{ggufFileSize > 0 ? ` ${formatBytes(ggufFileSize)}` : ""}…
-                    </Text>
-                  </View>
-                  <View className="w-full bg-ink-200 rounded-full h-1.5 overflow-hidden">
-                    <View className="bg-black h-full rounded-full" style={{ width: "30%" }} />
-                  </View>
-                  <Text className="text-xs text-ink-400 mt-2">
-                    You can continue browsing Settings while this runs in the background.
-                  </Text>
-                </View>
-              )}
-              <TouchableOpacity onPress={saveModelPath} disabled={ggufCopying || !ggufPath} className="bg-black h-9 px-5 rounded-lg items-center justify-center self-end">
-                <Text className="text-white text-sm font-semibold">Save</Text>
-              </TouchableOpacity>
-
-              <View className="h-px bg-ink-100 my-4" />
-
-              <Text className="text-sm font-semibold text-black">NVIDIA NIM · optional cloud</Text>
-              <Text className="text-xs text-ink-400 mt-0.5 mb-3">
-                Bigger models over the internet with every tool. Only used when you pick NVIDIA NIM in the agent.
-              </Text>
-              <Text className="text-xs font-semibold text-ink-400 mb-2">NVIDIA NIM API Key</Text>
-              <TextInput
-                className="h-11 bg-white border border-ink-200 rounded-lg px-4 text-sm text-black mb-2"
-                placeholder="Enter your NVIDIA NIM key..."
-                placeholderTextColor={T.ink200}
-                value={nimKey}
-                onChangeText={setNimKey}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-              />
-              <Text className="text-xs font-semibold text-ink-400 mb-2 mt-3">NIM Endpoint</Text>
-              <TextInput
-                className="h-11 bg-white border border-ink-200 rounded-lg px-4 text-sm text-black mb-2"
-                placeholder="https://integrate.api.nvidia.com/v1"
-                placeholderTextColor={T.ink200}
-                value={nimEp}
-                onChangeText={setNimEp}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <Text className="text-xs font-semibold text-ink-400 mb-2 mt-3">Model</Text>
-              <TouchableOpacity
-                onPress={openModelPicker}
-                className="h-11 bg-white border border-ink-200 rounded-lg px-4 flex-row items-center justify-between mb-2"
-              >
-                <Text className={`text-sm flex-1 ${nimMd ? "text-black" : "text-ink-300"}`} numberOfLines={1}>
-                  {nimMd || "Select a model..."}
-                </Text>
-                {!!nimMd && <TierBadge modelId={nimMd} className="mr-2" />}
-                <Feather name="chevron-down" size={16} color={T.ink200} />
-              </TouchableOpacity>
-              <Text className="text-xs font-semibold text-ink-400 mb-2 mt-3">Quick Models</Text>
-              <ScrollView horizontal bounces className="mb-2" showsHorizontalScrollIndicator={false}>
-                {[
-                  { id: "meta/llama-3.2-1b-instruct", label: "Llama 1B", desc: "Fastest" },
-                  { id: "meta/llama-3.2-3b-instruct", label: "Llama 3B", desc: "Balanced" },
-                  { id: "mistralai/mistral-7b-instruct-v0.3", label: "Mistral 7B", desc: "Smart" },
-                  { id: "nvidia/llama-3.1-nemotron-70b-instruct", label: "Nemotron 70B", desc: "Best" },
-                ].map((m) => (
-                  <TouchableOpacity
-                    key={m.id}
-                    onPress={() => setNimMd(m.id)}
-                    className={`px-3 py-2 mr-2 rounded-xl border ${
-                      nimMd === m.id ? "bg-black border-black" : "bg-white border-ink-200"
-                    }`}
-                  >
-                    <Text className={`text-xs font-medium ${nimMd === m.id ? "text-white" : "text-black"}`}>{m.label}</Text>
-                    <Text className={`text-[10px] mt-0.5 ${nimMd === m.id ? "text-white/70" : "text-ink-400"}`}>{m.desc}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              <TouchableOpacity onPress={saveNimConfig} className="bg-black h-9 px-5 rounded-lg items-center justify-center self-end">
-                <Text className="text-white text-sm font-semibold">Save</Text>
-              </TouchableOpacity>
-
-            </Card>
-          )}
+            ) : null}
+          </SettingsGroup>
 
           <SectionHeader title="Reminders" />
           <RemindersCheck />
+          {/* Keep-alive service and alarm ringtone are Android-only native features. */}
           {Platform.OS === "android" ? (
-            <Card className="mt-3 p-0 overflow-hidden">
+            <SettingsGroup>
               {NativeAlarm?.setKeepAlive ? (
-                <MenuRow
+                <SettingsRow
                   icon="zap"
                   label="Run in background"
-                  subtitle="Starts with your phone so reminders and alarms ring even when Seishin is closed"
+                  sub="Starts with your phone so reminders and alarms ring even when Seishin is closed"
                   right={<Toggle value={keepAlive} onValueChange={toggleKeepAlive} />}
                 />
               ) : null}
-              <MenuRow
+              <SettingsRow
                 icon="music"
-                label="Alarm Ringtone"
-                subtitle={alarmRingtoneName}
+                label="Alarm ringtone"
+                sub={alarmRingtoneName}
                 onPress={chooseRingtone}
                 right={
                   alarmRingtoneUri ? (
                     <TouchableOpacity
                       onPress={resetRingtone}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      className="px-2.5 py-1 rounded-lg bg-ink-100"
+                      hitSlop={HIT}
+                      accessibilityRole="button"
+                      accessibilityLabel="Reset alarm ringtone"
+                      className="h-[32px] px-3 rounded-full bg-white items-center justify-center"
                     >
-                      <Text className="text-xs text-ink-500 font-medium">Reset</Text>
+                      <Text className="text-xs text-black font-semibold">Reset</Text>
                     </TouchableOpacity>
                   ) : undefined
                 }
               />
-            </Card>
+            </SettingsGroup>
           ) : null}
 
-          {Platform.OS === "android" ? <SectionHeader title="Home screen widgets" /> : null}
           <WidgetsSection />
 
           <SectionHeader title="Backup & restore" />
           <BackupSection />
 
           <SectionHeader title="Storage" />
-          <TouchableOpacity onPress={() => setShowStorage(!showStorage)} activeOpacity={0.7}>
-            <Card variant="elevated" className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center gap-3 flex-1">
-                <View className="w-10 h-10 bg-ink-100 rounded-full items-center justify-center">
-                  <Feather name="hard-drive" size={16} color={T.black} />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-sm font-medium text-black">Data Storage</Text>
-                  <Text className="text-xs text-ink-400 mt-0.5">Manage cached data per category</Text>
-                </View>
-              </View>
-              <Feather name={showStorage ? "chevron-up" : "chevron-down"} size={18} color={T.ink200} />
-            </Card>
-          </TouchableOpacity>
-
-          {showStorage && (
-            <Card className="mb-4 p-0 overflow-hidden">
-              {storageCategories.map(({ label, key, storage, icon }) => (
-                <View key={key} className="flex-row items-center gap-3 py-3 px-4 border-b border-ink-100 last:border-b-0">
-                  <View className="w-8 h-8 bg-ink-100 rounded-lg items-center justify-center">
-                    <Feather name={icon} size={12} color={T.ink500} />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-sm text-black">{label}</Text>
-                    <Text className="text-xs text-ink-300">{sizes[key] ?? 0} items</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => confirmClear(label, () => storage.clearAll())}
-                    className="px-3 py-1.5 rounded-lg bg-ink-100"
-                  >
-                    <Text className="text-xs text-ink-500 font-medium">Clear</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </Card>
-          )}
+          <SettingsGroup>
+            <SettingsRow
+              icon="hard-drive"
+              label="Data storage"
+              sub="Manage cached data per category"
+              onPress={() => setShowStorage((v) => !v)}
+              right={<Feather name={showStorage ? "chevron-up" : "chevron-down"} size={18} color={T.ink400} />}
+            />
+            {showStorage
+              ? storageCategories.map(({ label, key, storage, icon }) => (
+                  <SettingsRow
+                    key={key}
+                    icon={icon}
+                    label={label}
+                    sub={`${sizes[key] ?? 0} items`}
+                    right={
+                      <TouchableOpacity
+                        onPress={() => confirmClear(label, () => storage.clearAll())}
+                        hitSlop={HIT}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Clear ${label}`}
+                        className="h-[32px] px-3 rounded-full bg-white items-center justify-center"
+                      >
+                        <Text className="text-xs text-black font-semibold">Clear</Text>
+                      </TouchableOpacity>
+                    }
+                  />
+                ))
+              : null}
+          </SettingsGroup>
 
           <TouchableOpacity
             onPress={confirmFactoryReset}
             accessibilityRole="button"
-            className="flex-row items-center justify-center gap-2 h-12 mb-4 rounded-2xl border border-danger"
+            className="flex-row items-center justify-center gap-2 h-[48px] mb-4 rounded-2xl border border-danger"
           >
             <Feather name="alert-triangle" size={14} color={T.danger} />
             <Text className="text-sm font-semibold text-danger">Factory reset — delete everything</Text>
@@ -541,8 +434,8 @@ export default function SettingsScreen() {
               <Logo size={44} />
               <View className="flex-1">
                 <Text className="text-lg font-semibold text-black">Seishin</Text>
-                <Text className="text-xs text-ink-400">v1.0.0</Text>
-                <Text className="text-xs text-ink-300 mt-1">Serverless life manager</Text>
+                <Text className="text-xs text-ink-500">Version {APP_VERSION}</Text>
+                <Text className="text-xs text-ink-400 mt-1">Serverless life manager</Text>
               </View>
             </View>
           </Card>
@@ -557,14 +450,22 @@ export default function SettingsScreen() {
         >
             <View className="flex-row items-center justify-between mb-4">
               <Text className="text-lg font-semibold tracking-tightest text-black">Select Model</Text>
-              <TouchableOpacity onPress={() => setShowModelPicker(false)} className="w-8 h-8 bg-ink-100 rounded-full items-center justify-center">
+              <TouchableOpacity
+                onPress={() => setShowModelPicker(false)}
+                hitSlop={HIT}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                className="w-[36px] h-[36px] bg-ink-50 rounded-full items-center justify-center"
+              >
                 <Feather name="x" size={16} color={T.ink500} />
               </TouchableOpacity>
             </View>
             <TextInput
-              className="h-12 bg-ink-50 rounded-xl px-4 text-sm text-black mb-4"
-              placeholder="Search models..."
-              placeholderTextColor={T.ink300}
+              className="h-[48px] bg-ink-50 rounded-xl px-4 text-sm text-black mb-4"
+              placeholder="Search models"
+              placeholderTextColor={T.ink400}
+              accessibilityLabel="Search models"
+              returnKeyType="search"
               value={modelSearch}
               onChangeText={setModelSearch}
               autoCapitalize="none"
@@ -573,18 +474,20 @@ export default function SettingsScreen() {
             {loadingModels ? (
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="small" color={T.black} />
-                <Text className="text-sm text-ink-400 mt-3">Loading models...</Text>
+                <Text className="text-sm text-ink-500 mt-3">Loading models…</Text>
               </View>
             ) : filteredModels.length === 0 ? (
               <View className="flex-1 items-center justify-center">
-                <Feather name="search" size={24} color={T.ink200} />
-                <Text className="text-sm text-ink-300 mt-2">{models.length === 0 ? "No models found" : "No matches"}</Text>
+                <Feather name="search" size={24} color={T.ink300} />
+                <Text className="text-sm text-ink-500 mt-2">{models.length === 0 ? "No models found" : "No matches"}</Text>
               </View>
             ) : (
               <FlatList
                 data={filteredModels}
                 keyExtractor={(item) => item}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 removeClippedSubviews
                 maxToRenderPerBatch={20}
                 windowSize={10}

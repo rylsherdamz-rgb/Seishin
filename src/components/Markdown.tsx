@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { View, Text } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 
 /**
  * Lightweight markdown renderer for AI chat responses. Renders headings,
@@ -32,14 +32,16 @@ function parseInline(text: string): InlineToken[] {
   return tokens;
 }
 
-function Inline({ text, className = "" }: { text: string; className?: string }) {
+// Size is its own prop: NativeWind resolves conflicting classes by stylesheet
+// order, not string order, so "text-base text-lg" wouldn't reliably be "lg".
+function Inline({ text, className = "", size = "text-base" }: { text: string; className?: string; size?: string }) {
   const tokens = parseInline(text);
   return (
-    <Text className={`text-sm leading-5 text-black ${className}`}>
+    <Text selectable className={`${size} text-black ${className}`}>
       {tokens.map((tk, i) => {
         if (tk.t === "bold") return <Text key={i} className="font-semibold text-black">{tk.v}</Text>;
         if (tk.t === "italic") return <Text key={i} className="italic">{tk.v}</Text>;
-        if (tk.t === "code") return <Text key={i} className="font-mono text-[13px] text-black bg-ink-100 rounded px-1">{tk.v}</Text>;
+        if (tk.t === "code") return <Text key={i} className="font-mono text-sm text-black bg-ink-100">{tk.v}</Text>;
         return <Text key={i}>{tk.v}</Text>;
       })}
     </Text>
@@ -86,9 +88,15 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
       blocks.push({
         key: `code-${k++}`,
         render: () => (
-          <View className="bg-ink-900 rounded-lg p-3 my-1.5">
-            <Text className="font-mono text-[12.5px] leading-5 text-white">{codeText}</Text>
-          </View>
+          // Long lines scroll sideways instead of wrapping mid-token.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="bg-ink-900 rounded-xl my-1.5"
+            contentContainerClassName="p-3"
+          >
+            <Text selectable className="font-mono text-sm text-white">{codeText}</Text>
+          </ScrollView>
         ),
       });
       continue;
@@ -110,7 +118,7 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
             <View className="flex-row bg-ink-100">
               {header.map((c, ci) => (
                 <View key={ci} className="flex-1 px-2.5 py-2 border-r border-ink-200">
-                  <Inline text={c} className="font-semibold text-xs" />
+                  <Inline text={c} size="text-sm" className="font-semibold" />
                 </View>
               ))}
             </View>
@@ -118,7 +126,7 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
               <View key={ri} className={`flex-row ${ri % 2 ? "bg-ink-50" : "bg-white"}`}>
                 {header.map((_, ci) => (
                   <View key={ci} className="flex-1 px-2.5 py-2 border-r border-t border-ink-100">
-                    <Inline text={r[ci] ?? ""} className="text-xs" />
+                    <Inline text={r[ci] ?? ""} size="text-sm" />
                   </View>
                 ))}
               </View>
@@ -134,11 +142,11 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
     if (heading) {
       const level = heading[1].length;
       const txt = heading[2];
-      const size = level <= 1 ? "text-lg" : level === 2 ? "text-base" : "text-sm";
+      const size = level <= 1 ? "text-xl" : level === 2 ? "text-lg" : "text-base";
       blocks.push({
         key: `h-${k++}`,
         render: () => (
-          <Inline text={txt} className={`${size} font-semibold text-black mt-2 mb-0.5`} />
+          <Inline text={txt} size={size} className="font-semibold mt-2 mb-0.5" />
         ),
       });
       i++;
@@ -156,7 +164,7 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
         key: `q-${k++}`,
         render: () => (
           <View className="border-l-2 border-ink-300 pl-3 my-1">
-            <Inline text={quote.join(" ")} className="text-ink-600 italic" />
+            <Inline text={quote.join(" ")} className="italic" />
           </View>
         ),
       });
@@ -179,7 +187,7 @@ export const Markdown = memo(function Markdown({ content }: { content: string })
           <View className="my-1 gap-1">
             {items.map((it, ii) => (
               <View key={ii} className="flex-row gap-2">
-                <Text className="text-sm leading-5 text-ink-500 w-4 text-right">{it.marker}</Text>
+                <Text className="text-base text-ink-500 min-w-[16px] text-right">{it.marker}</Text>
                 <View className="flex-1">
                   <Inline text={it.text} />
                 </View>
